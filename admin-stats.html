@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สถิติการใช้งานจริง | Quick-Pick Automated Book</title>
+  
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <!-- Admin Stats Page Wrapper -->
+  <main class="admin-wrapper">
+    <!-- Header -->
+    <header class="admin-header">
+      <div class="admin-title-group">
+        <h1>
+          <i class="fi fi-rr-chart-histogram" style="color: #0284c7;"></i> สถิติการใช้งานจริงของผู้ใช้ (Real Usage Analytics)
+        </h1>
+        <p>บันทึกและประมวลผลจากการเข้าชม การคลิกเข้า Web OPAC และการประเมินความพึงพอใจจริงของผู้ใช้งาน</p>
+      </div>
+      <div class="admin-top-actions">
+        <button class="btn-outline" onclick="loadRealStats()"><i class="fi fi-rr-refresh"></i> รีเฟรชสถิติ</button>
+        <a href="admin.html" class="btn-outline"><i class="fi fi-rr-arrow-left"></i> กลับหน้าหลักแอดมิน</a>
+        <a href="index.html" class="btn-yellow"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
+      </div>
+    </header>
+
+    <!-- Subnav Links Bar -->
+    <nav class="admin-subnav-bar">
+      <a href="admin.html" class="admin-subnav-link">
+        <i class="fi fi-rr-apps"></i> หน้าหลักผู้ดูแล
+      </a>
+      <a href="admin-books.html" class="admin-subnav-link">
+        <i class="fi fi-rr-book-alt"></i> จัดการรายการหนังสือ
+      </a>
+      <a href="admin-stats.html" class="admin-subnav-link active">
+        <i class="fi fi-rr-chart-histogram"></i> สถิติการใช้งาน
+      </a>
+      <a href="admin-comments.html" class="admin-subnav-link">
+        <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
+      </a>
+    </nav>
+
+    <!-- 4 Real Metric Cards -->
+    <div class="stats-cards-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="color: var(--color-purple); background: var(--color-purple-light);">
+          <i class="fi fi-rr-eye"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="statVisitsVal">0</div>
+          <div class="stat-label">ยอดเข้าชมเว็บไซต์จริง (ครั้ง)</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #0284c7; background: #e0f2fe;">
+          <i class="fi fi-rr-cursor-finger"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="statOpacVal">0</div>
+          <div class="stat-label">ยอดคลิก OPAC เพื่อยืมเล่มจริง</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #eab308; background: #fef9c3;">
+          <i class="fi fi-rr-star"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="statAvgRatingVal">0.0</div>
+          <div class="stat-label" id="statRatingCountLabel">คะแนนความพึงพอใจเฉลี่ย</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #10b981; background: #d1fae5;">
+          <i class="fi fi-rr-check-circle"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="statConversionVal">0%</div>
+          <div class="stat-label">อัตราสนใจยืม (OPAC / Visit)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Peak Times Hourly Chart (Based on Real Visits) -->
+    <div class="chart-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h3 style="font-size: 1.2rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fi fi-rr-clock" style="color: var(--color-purple);"></i> ช่วงเวลาที่ผู้ใช้เข้าชมจริง (Peak Visit Hours)
+          </h3>
+          <span style="font-size: 0.85rem; color: var(--color-text-sub);">
+            บันทึกตามช่วงเวลาจริงของการเข้าใช้งานของผู้ใช้
+          </span>
+        </div>
+        <button class="btn-outline" style="font-size: 0.8rem; padding: 6px 14px;" onclick="simulateVisitEvent()">
+          <i class="fi fi-rr-plus"></i> จำลองเพิ่มยอดเข้าชมจริง
+        </button>
+      </div>
+
+      <div class="chart-bars-container" id="hourlyBarsContainer">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+
+    <!-- Real User Feedback & Reviews Table -->
+    <div class="admin-table-container">
+      <div class="table-toolbar">
+        <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <i class="fi fi-rr-comment-heart" style="color: #eab308;"></i>
+          <span>ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้</span>
+        </div>
+      </div>
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th style="width: 130px;">คะแนนดาว</th>
+              <th>ข้อความข้อเสนอแนะ</th>
+              <th style="width: 170px;">ผู้ประเมิน</th>
+              <th style="width: 170px;">วัน-เวลาที่ส่ง</th>
+            </tr>
+          </thead>
+          <tbody id="reviewsTbody">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent Visit Activity Log Table -->
+    <div class="admin-table-container">
+      <div class="table-toolbar">
+        <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <i class="fi fi-rr-list-check" style="color: #10b981;"></i>
+          <span>บันทึกประวัติการเข้าชมล่าสุด (Real-time Logs)</span>
+        </div>
+        <button class="action-btn action-btn-delete" style="cursor: pointer;" onclick="clearStatsData()">
+          <i class="fi fi-rr-trash"></i> ล้างข้อมูลสถิติ
+        </button>
+      </div>
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th style="width: 200px;">วัน-เวลาที่เข้าชม</th>
+              <th>หน้าเว็บที่เปิดเข้าชม (Path)</th>
+              <th style="width: 140px;">สถานะ</th>
+            </tr>
+          </thead>
+          <tbody id="logsTbody">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- JS Separation -->
+  <script src="js/books_data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Check admin auth
+      const user = AppState.getUser();
+      if (!user || user.role !== 'admin') {
+        window.location.href = 'admin-login.html';
+        return;
+      }
+      loadRealStats();
+    });
+
+    function loadRealStats() {
+      const stats = AppState.getStats();
+
+      // Metrics
+      const visits = stats.visits || 0;
+      const opacClicks = stats.opacClicks || 0;
+      const ratings = stats.ratings || [];
+      const conversion = visits > 0 ? ((opacClicks / visits) * 100).toFixed(1) : 0;
+
+      document.getElementById('statVisitsVal').textContent = visits.toLocaleString();
+      document.getElementById('statOpacVal').textContent = opacClicks.toLocaleString();
+      document.getElementById('statConversionVal').textContent = `${conversion}%`;
+
+      if (ratings.length > 0) {
+        const avg = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+        document.getElementById('statAvgRatingVal').textContent = `${avg} / 5.0`;
+        document.getElementById('statRatingCountLabel').textContent = `จากผลประเมินจริง ${ratings.length} รีวิว`;
+      } else {
+        document.getElementById('statAvgRatingVal').textContent = 'ยังไม่มีรีวิว';
+        document.getElementById('statRatingCountLabel').textContent = 'รอผู้ใช้ส่งประเมิน';
+      }
+
+      // Chart
+      renderHourlyChart(stats.hourlyVisits || {});
+
+      // Reviews Table
+      renderReviewsTable(stats.ratingFeedbacks || []);
+
+      // Logs Table
+      renderLogsTable(stats.visitLogs || []);
+    }
+
+    function renderHourlyChart(hourlyData) {
+      const container = document.getElementById('hourlyBarsContainer');
+      const slots = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
+      const counts = slots.map(s => hourlyData[s] || 0);
+      const maxCount = Math.max(...counts, 5);
+
+      container.innerHTML = slots.map(slot => {
+        const count = hourlyData[slot] || 0;
+        const percent = Math.max(Math.round((count / maxCount) * 100), count > 0 ? 12 : 4);
+
+        return `
+          <div class="chart-bar-col">
+            <span class="chart-bar-val">${count}</span>
+            <div class="chart-bar-fill" style="height: ${percent}%;"></div>
+            <span class="chart-bar-label">${slot}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderReviewsTable(feedbacks) {
+      const tbody = document.getElementById('reviewsTbody');
+      if (feedbacks.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="4" style="text-align: center; padding: 36px; color: var(--color-text-sub);">ยังไม่มีข้อเสนอแนะจากผู้ใช้ (จะปรากฏขึ้นเมื่อผู้ใช้กด "ให้คะแนนบริการของเรา")</td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = feedbacks.map(f => {
+        let stars = '';
+        for (let i = 1; i <= 5; i++) {
+          stars += `<span style="color: ${i <= f.score ? '#eab308' : '#d1c8d6'}; font-size: 1.1rem;">★</span>`;
+        }
+        const timeFormatted = formatTime(f.time);
+
+        return `
+          <tr>
+            <td><div>${stars}</div></td>
+            <td style="font-size: 0.95rem; font-weight: 500;">${f.text}</td>
+            <td><span style="font-weight: 600;">${f.author || 'บุคคลทั่วไป'}</span></td>
+            <td style="font-size: 0.85rem; color: var(--color-text-sub);">${timeFormatted}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderLogsTable(logs) {
+      const tbody = document.getElementById('logsTbody');
+      if (logs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 30px;">ไม่มีบันทึก</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = logs.map(l => `
+        <tr>
+          <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatTime(l.time)}</td>
+          <td><code style="background: rgba(0,0,0,0.06); padding: 3px 8px; border-radius: 6px;">${l.page || 'index.html'}</code></td>
+          <td><span class="status-badge active"><i class="fi fi-sr-check"></i> สำเร็จ</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function formatTime(isoString) {
+      if (!isoString) return '-';
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleDateString('th-TH', {
+          year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return isoString;
+      }
+    }
+
+    function simulateVisitEvent() {
+      AppState.recordVisit();
+      showToast('จำลองบันทึกการเข้าชมเรียบร้อย', 'info');
+      loadRealStats();
+    }
+
+    function clearStatsData() {
+      if (confirm('คุณต้องการรีเซ็ตข้อมูลสถิติการใช้งานทั้งหมดใช่หรือไม่?')) {
+        localStorage.removeItem(AppState.STATS_STORAGE_KEY);
+        showToast('รีเซ็ตข้อมูลสถิติเรียบร้อย', 'success');
+        loadRealStats();
+      }
+    }
+  </script>
+</body>
+</html>

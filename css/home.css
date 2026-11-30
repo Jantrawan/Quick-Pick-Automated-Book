@@ -1,0 +1,404 @@
+/* ====================================================================
+   Quick-Pick Automated Book - Home Page Styles
+   ==================================================================== */
+
+.hero-banner {
+  max-width: 1100px;
+  margin: 20px auto 36px;
+  padding: 40px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  position: relative;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--color-purple-light);
+  color: var(--color-purple-dark);
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 6px 18px;
+  border-radius: var(--radius-full);
+}
+
+[data-theme="dark"] .hero-badge {
+  background-color: rgba(217, 131, 242, 0.2);
+  color: #e5a5fa;
+}
+
+.hero-title {
+  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-main);
+  max-width: 800px;
+}
+
+.hero-subtitle {
+  font-size: 1.1rem;
+  color: var(--color-text-sub);
+  max-width: 650px;
+  line-height: 1.6;
+}
+
+.hero-cta-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+/* ====================================================================
+   Time Picker Section / Cards (1 นาที, 3 นาที, 5 นาที)
+   ==================================================================== */
+.time-picker-section {
+  max-width: 1100px;
+  margin: 0 auto 50px;
+  padding: 0 24px;
+}
+
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.section-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-title i {
+  color: var(--color-purple);
+}
+
+.time-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.time-card {
+  background: var(--color-bg-card);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: var(--transition);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.time-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--color-purple);
+  box-shadow: var(--shadow-lg);
+}
+
+.time-card-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background-color: var(--color-yellow);
+  color: #000;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.time-card-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-purple-light);
+  color: var(--color-purple-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  transition: var(--transition);
+}
+
+[data-theme="dark"] .time-card-icon {
+  background: rgba(217, 131, 242, 0.2);
+  color: #e5a5fa;
+}
+
+.time-card:hover .time-card-icon {
+  background: var(--color-purple);
+  color: #ffffff;
+  transform: scale(1.1);
+}
+
+.time-card-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.time-card-desc {
+  font-size: 0.9rem;
+  color: var(--color-text-sub);
+  line-height: 1.5;
+}
+
+.time-card-btn {
+  margin-top: 8px;
+  width: 100%;
+}
+
+/* ====================================================================
+   Categories & Filter Chips
+   ==================================================================== */
+.categories-filter-wrapper {
+  max-width: 1100px;
+  margin: 0 auto 30px;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.search-and-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.search-input-wrapper {
+  flex: 1;
+  min-width: 260px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-wrapper i {
+  position: absolute;
+  left: 16px;
+  color: var(--color-secondary);
+  font-size: 1.05rem;
+}
+
+.search-input {
+  width: 100%;
+  padding: 12px 18px 12px 46px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-text-main);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  outline: none;
+  transition: var(--transition);
+}
+
+.search-input:focus {
+  border-color: var(--color-purple);
+  box-shadow: 0 0 0 3px rgba(217, 131, 242, 0.25);
+}
+
+.category-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.category-chip {
+  padding: 8px 18px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-text-main);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.category-chip:hover {
+  border-color: var(--color-purple);
+  color: var(--color-purple);
+}
+
+.category-chip.active {
+  background: var(--color-purple);
+  color: #ffffff;
+  border-color: var(--color-purple);
+  box-shadow: 0 4px 12px rgba(217, 131, 242, 0.35);
+}
+
+/* ====================================================================
+   Book Showcase Grid
+   ==================================================================== */
+.books-section {
+  max-width: 1100px;
+  margin: 0 auto 60px;
+  padding: 0 24px;
+}
+
+.books-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px;
+}
+
+.book-item-card {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: var(--transition);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+}
+
+.book-item-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-purple);
+}
+
+.book-item-cover {
+  width: 100%;
+  height: 240px;
+  position: relative;
+  background: #f0edf2;
+  overflow: hidden;
+}
+
+.book-item-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.book-item-card:hover .book-item-cover img {
+  transform: scale(1.05);
+}
+
+.book-item-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.book-item-badge.badge-time {
+  left: auto;
+  right: 10px;
+  background: var(--color-yellow);
+  color: #000;
+}
+
+.book-item-content {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.book-item-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.book-item-author {
+  font-size: 0.85rem;
+  color: var(--color-text-sub);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.book-item-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.book-item-read-btn {
+  flex: 1;
+  background: var(--color-yellow);
+  color: #000;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 8px 12px;
+  border-radius: var(--radius-full);
+  text-align: center;
+  transition: var(--transition);
+}
+
+.book-item-read-btn:hover {
+  background: var(--color-yellow-hover);
+}
+
+.book-item-fav-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.book-item-fav-btn:hover {
+  color: #e11d48;
+}
+
+.book-item-fav-btn.favorited {
+  color: #e11d48;
+  background: #ffe4e6;
+  border-color: #fecdd3;
+}

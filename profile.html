@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แก้ไขข้อมูลโปรไฟล์ | Quick-Pick Automated Book</title>
+  
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <main class="profile-card-wrapper">
+    <div class="profile-card">
+
+      <div style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h1 style="font-size: 1.65rem; display: flex; align-items: center; gap: 10px;">
+            <i class="fi fi-rr-user-pen" style="color: var(--color-purple);"></i> แก้ไขข้อมูลโปรไฟล์
+          </h1>
+          <p style="color: var(--color-text-sub); font-size: 0.92rem; margin-top: 4px;">
+            จัดการข้อมูลส่วนตัว ชื่อผู้ใช้ อีเมล รหัสผ่าน และรูปภาพโปรไฟล์ของคุณ
+          </p>
+        </div>
+        <span class="hero-badge" id="profileRoleBadge">
+          <i class="fi fi-rr-badge-check"></i> สมาชิก
+        </span>
+      </div>
+
+      <!-- Avatar Upload Section -->
+      <div class="profile-avatar-section">
+        <div class="profile-avatar-container" id="avatarContainer">
+          <div id="avatarPreviewArea" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 3rem; color: var(--color-purple-dark);">
+            <i class="fi fi-rr-user"></i>
+          </div>
+          <div class="avatar-upload-overlay" onclick="triggerAvatarUpload()">
+            <i class="fi fi-rr-camera"></i> เปลี่ยนรูป
+          </div>
+        </div>
+
+        <!-- Hidden File Input -->
+        <input type="file" id="profileAvatarInput" accept="image/*" style="display: none;" onchange="handleAvatarFileSelect(event)">
+
+        <div class="avatar-actions-row">
+          <button type="button" class="btn-outline" style="padding: 7px 16px; font-size: 0.85rem;" onclick="triggerAvatarUpload()">
+            <i class="fi fi-rr-upload"></i> อัปโหลดรูปภาพ
+          </button>
+          <button type="button" class="action-btn-toggle" style="padding: 7px 16px; font-size: 0.85rem; border-radius: var(--radius-full); border: 1px solid var(--color-border); cursor: pointer;" onclick="resetAvatarToDefault()">
+            <i class="fi fi-rr-undo"></i> ใช้รูปเริ่มต้น
+          </button>
+        </div>
+        <span style="font-size: 0.8rem; color: var(--color-text-sub);">
+          รองรับไฟล์ JPG, PNG, WebP ขนาดไม่เกิน 5MB (ระบบจะบันทึกรูปจริงลงในบัญชีของคุณ)
+        </span>
+      </div>
+
+      <!-- Quick Summary Stats -->
+      <div class="profile-quick-stats">
+        <a href="favorites.html" class="profile-stat-box" title="คลิกเพื่อดูรายการโปรด">
+          <div>
+            <div style="font-size: 0.85rem; color: var(--color-text-sub);">รายการโปรดที่บันทึกไว้</div>
+            <div style="font-size: 1.4rem; font-weight: 700; color: #e11d48;" id="profileFavCount">0 เล่ม</div>
+          </div>
+          <i class="fi fi-sr-heart" style="font-size: 1.6rem; color: #fecdd3;"></i>
+        </a>
+        <a href="history.html" class="profile-stat-box" title="คลิกเพื่อดูประวัติการอ่าน">
+          <div>
+            <div style="font-size: 0.85rem; color: var(--color-text-sub);">ประวัติการอ่าน &amp; สุ่ม</div>
+            <div style="font-size: 1.4rem; font-weight: 700; color: var(--color-purple);" id="profileHistoryCount">0 เรื่อง</div>
+          </div>
+          <i class="fi fi-rr-time-past" style="font-size: 1.6rem; color: #e9d5ff;"></i>
+        </a>
+      </div>
+
+      <!-- Profile Form -->
+      <form onsubmit="handleProfileFormSubmit(event)">
+        <div style="display: flex; flex-direction: column; gap: 18px;">
+          
+          <div class="form-group">
+            <label class="form-label"><i class="fi fi-rr-id-badge"></i> ชื่อแสดงผล (Display Name) *</label>
+            <input type="text" id="profDisplayName" class="form-input" placeholder="เช่น นายสวัสดี วันจันทร์" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label"><i class="fi fi-rr-user"></i> ชื่อผู้ใช้ (Username) *</label>
+            <input type="text" id="profUsername" class="form-input" placeholder="username" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label"><i class="fi fi-rr-envelope"></i> อีเมล (Email) *</label>
+            <input type="email" id="profEmail" class="form-input" placeholder="user@buu.ac.th" required>
+          </div>
+
+          <div style="padding-top: 10px; border-top: 1px dashed var(--color-border); margin-top: 6px;">
+            <div style="font-weight: 600; font-size: 0.95rem; margin-bottom: 12px; color: var(--color-text-main);">
+              <i class="fi fi-rr-lock"></i> เปลี่ยนรหัสผ่าน (เว้นว่างไว้หากไม่ต้องการเปลี่ยน)
+            </div>
+
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label class="form-label">รหัสผ่านใหม่ (New Password)</label>
+              <input type="password" id="profNewPassword" class="form-input" placeholder="กำหนดรหัสผ่านใหม่">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">ยืนยันรหัสผ่านใหม่ (Confirm New Password)</label>
+              <input type="password" id="profConfirmPassword" class="form-input" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง">
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 14px;">
+            <a href="index.html" class="btn-outline">ยกเลิก</a>
+            <button type="submit" class="btn-yellow">
+              <i class="fi fi-rr-disk"></i> บันทึกข้อมูลและรูปภาพ
+            </button>
+          </div>
+
+        </div>
+      </form>
+
+    </div>
+  </main>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- JS Separation -->
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let activeUser = null;
+    let pendingAvatarData = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadProfileData();
+    });
+
+    function loadProfileData() {
+      activeUser = AppState.getUser();
+      if (!activeUser) {
+        showToast('กรุณาเข้าสู่ระบบก่อนจัดการโปรไฟล์', 'error');
+        setTimeout(() => {
+          window.location.href = 'login.html';
+        }, 600);
+        return;
+      }
+
+      // Populate form fields
+      document.getElementById('profDisplayName').value = activeUser.name || '';
+      document.getElementById('profUsername').value = activeUser.username || '';
+      document.getElementById('profEmail').value = activeUser.email || '';
+
+      const roleBadge = document.getElementById('profileRoleBadge');
+      if (roleBadge) {
+        if (activeUser.role === 'admin') {
+          roleBadge.innerHTML = '<i class="fi fi-rr-shield-check"></i> ผู้ดูแลระบบ (Admin)';
+          roleBadge.style.backgroundColor = 'var(--color-purple)';
+          roleBadge.style.color = '#ffffff';
+        } else {
+          roleBadge.innerHTML = '<i class="fi fi-rr-badge-check"></i> สมาชิก (Member)';
+        }
+      }
+
+      // Render Avatar Preview
+      renderAvatarPreview(activeUser.avatar);
+
+      // Render stats
+      const favs = AppState.getFavorites();
+      const history = AppState.getHistory();
+      document.getElementById('profileFavCount').textContent = `${favs.length} เล่ม`;
+      document.getElementById('profileHistoryCount').textContent = `${history.length} เรื่อง`;
+    }
+
+    function renderAvatarPreview(avatarUrl) {
+      const area = document.getElementById('avatarPreviewArea');
+      if (!area) return;
+
+      if (avatarUrl) {
+        area.innerHTML = `<img src="${avatarUrl}" alt="Profile Avatar" class="profile-avatar-preview">`;
+      } else {
+        area.innerHTML = `<i class="fi fi-rr-user"></i>`;
+      }
+    }
+
+    function triggerAvatarUpload() {
+      const input = document.getElementById('profileAvatarInput');
+      if (input) input.click();
+    }
+
+    function handleAvatarFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('ขนาดไฟล์ต้องไม่เกิน 5MB', 'error');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        pendingAvatarData = event.target.result;
+        renderAvatarPreview(pendingAvatarData);
+        showToast('เลือกรูปภาพเรียบร้อย อย่าลืมกดบันทึกข้อมูล', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetAvatarToDefault() {
+      pendingAvatarData = '';
+      renderAvatarPreview(null);
+      showToast('เปลี่ยนเป็นรูปเริ่มต้นแล้ว อย่าลืมกดบันทึกข้อมูล', 'info');
+    }
+
+    function handleProfileFormSubmit(e) {
+      e.preventDefault();
+
+      if (!activeUser) return;
+
+      const name = document.getElementById('profDisplayName').value.trim();
+      const username = document.getElementById('profUsername').value.trim();
+      const email = document.getElementById('profEmail').value.trim();
+      const newPwd = document.getElementById('profNewPassword').value.trim();
+      const confirmPwd = document.getElementById('profConfirmPassword').value.trim();
+
+      if (!name || !username || !email) {
+        showToast('กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน', 'error');
+        return;
+      }
+
+      if (newPwd) {
+        if (newPwd !== confirmPwd) {
+          showToast('รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน', 'error');
+          return;
+        }
+        activeUser.password = newPwd;
+      }
+
+      // Update user object
+      activeUser.name = name;
+      activeUser.username = username;
+      activeUser.email = email;
+
+      // Update avatar if changed
+      if (pendingAvatarData !== null) {
+        activeUser.avatar = pendingAvatarData ? pendingAvatarData : null;
+      }
+
+      // Save to localStorage
+      AppState.setUser(activeUser);
+
+      // Re-render navbar to immediately reflect new avatar and name
+      renderNavbar();
+
+      showToast('บันทึกข้อมูลโปรไฟล์และรูปภาพสำเร็จแล้ว!', 'success');
+
+      // Clear password inputs
+      document.getElementById('profNewPassword').value = '';
+      document.getElementById('profConfirmPassword').value = '';
+    }
+  </script>
+</body>
+</html>

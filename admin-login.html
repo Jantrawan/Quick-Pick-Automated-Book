@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบผู้ดูแลระบบ (Admin) | Quick-Pick Automated Book</title>
+  
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    .admin-auth-wrapper {
+      max-width: 460px;
+      margin: 48px auto 80px;
+      padding: 0 20px;
+    }
+
+    .admin-auth-card {
+      background: var(--color-bg-card);
+      border-radius: var(--radius-lg);
+      border: 1.5px solid var(--color-border);
+      box-shadow: var(--shadow-lg);
+      padding: 40px 32px;
+      text-align: center;
+      position: relative;
+    }
+
+    .admin-icon-badge {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--color-purple-light);
+      color: var(--color-purple-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      margin: 0 auto 16px;
+      box-shadow: 0 4px 12px rgba(217, 131, 242, 0.2);
+    }
+
+    [data-theme="dark"] .admin-icon-badge {
+      background: rgba(217, 131, 242, 0.2);
+      color: #e5a5fa;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <div class="admin-auth-wrapper">
+    <main class="admin-auth-card">
+      <div class="admin-icon-badge">
+        <i class="fi fi-rr-shield-check"></i>
+      </div>
+      <h2 style="font-size: 1.55rem; margin-bottom: 6px;">ระบบจัดการผู้ดูแลระบบ</h2>
+      <p style="color: var(--color-text-sub); font-size: 0.92rem; margin-bottom: 28px;">
+        กรุณากรอกข้อมูลประจำตัวผู้ดูแลระบบเพื่อเข้าถึงการจัดการคลังหนังสือ
+      </p>
+
+      <form onsubmit="handleDedicatedAdminAuth(event)">
+        <div class="form-group" style="margin-bottom: 18px;">
+          <label class="form-label"><i class="fi fi-rr-user-gear"></i> ชื่อบัญชีแอดมิน</label>
+          <input type="text" id="adminUsernameInput" class="form-input" placeholder="กรอกชื่อผู้ใช้แอดมิน" required autofocus>
+        </div>
+        <div class="form-group" style="margin-bottom: 24px;">
+          <label class="form-label"><i class="fi fi-rr-lock"></i> รหัสผ่านแอดมิน</label>
+          <input type="password" id="adminPasswordInput" class="form-input" placeholder="กรอกรหัสผ่านแอดมิน" required>
+        </div>
+        <button type="submit" class="btn-yellow" style="width: 100%;">
+          <i class="fi fi-rr-sign-in-alt"></i> เข้าสู่ระบบแอดมิน
+        </button>
+      </form>
+
+      <div style="margin-top: 20px; display: flex; justify-content: center; gap: 16px; font-size: 0.88rem;">
+        <a href="login.html" style="color: var(--color-text-sub); display: inline-flex; align-items: center; gap: 4px;">
+          <i class="fi fi-rr-arrow-left"></i> กลับสู่หน้าเข้าสู่ระบบสมาชิก
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- JS Separation -->
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // If already logged in as admin, redirect directly
+      const user = AppState.getUser();
+      if (user && user.role === 'admin') {
+        window.location.href = 'admin.html';
+      }
+    });
+
+    function handleDedicatedAdminAuth(e) {
+      e.preventDefault();
+      const userInp = document.getElementById('adminUsernameInput').value.trim();
+      const passInp = document.getElementById('adminPasswordInput').value.trim();
+
+      if (passInp === '020420jwf555' && (userInp === 'admin' || userInp === 'admin@buulibrary.buu.ac.th')) {
+        AppState.setUser({
+          username: 'admin',
+          name: 'ผู้ดูแลระบบหอสมุด',
+          email: 'admin@buulibrary.buu.ac.th',
+          role: 'admin'
+        });
+        showToast('เข้าสู่ระบบแอดมินสำเร็จ ยินดีต้อนรับ', 'success');
+        setTimeout(() => {
+          window.location.href = 'admin.html';
+        }, 500);
+      } else {
+        showToast('ชื่อผู้ใช้หรือรหัสผ่านแอดมินไม่ถูกต้อง', 'error');
+      }
+    }
+  </script>
+</body>
+</html>

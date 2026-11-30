@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายการโปรด | Quick-Pick Automated Book</title>
+  
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/home.css">
+  <style>
+    .page-header-banner {
+      max-width: 1100px;
+      margin: 30px auto 24px;
+      padding: 0 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .page-title-group h1 {
+      font-size: 1.8rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .page-title-group p {
+      color: var(--color-text-sub);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+    .favorites-count-badge {
+      background-color: #fee2e2;
+      color: #e11d48;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 4px 14px;
+      border-radius: var(--radius-full);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-danger-outline {
+      border: 1.5px solid #ef4444;
+      color: #ef4444;
+      background: transparent;
+      padding: 8px 18px;
+      border-radius: var(--radius-full);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: var(--transition);
+    }
+    .btn-danger-outline:hover {
+      background: #ef4444;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <!-- Page Header -->
+  <header class="page-header-banner">
+    <div class="page-title-group">
+      <h1>
+        <i class="fi fi-sr-heart" style="color: #e11d48;"></i> รายการโปรดของฉัน
+        <span class="favorites-count-badge" id="favCountBadge">0 เล่ม</span>
+      </h1>
+      <p>รวบรวมหนังสือนวนิยายที่คุณชื่นชอบ เพื่อการกลับมาอ่านหรือเตรียมยืมที่ห้องสมุด</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <button class="btn-danger-outline" onclick="clearAllFavorites()">
+        <i class="fi fi-rr-trash"></i> ล้างรายการโปรดทั้งหมด
+      </button>
+      <a href="index.html" class="btn-yellow">
+        <i class="fi fi-rr-plus"></i> เพิ่มหนังสือใหม่
+      </a>
+    </div>
+  </header>
+
+  <!-- Books Grid -->
+  <main class="books-section">
+    <div class="books-grid" id="favoritesGrid">
+      <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--color-text-sub);">
+        กำลังโหลดรายการโปรดของคุณ...
+      </div>
+    </div>
+  </main>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- JS Separation -->
+  <script src="js/books_data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadFavoritesPage();
+    });
+
+    async function loadFavoritesPage() {
+      const grid = document.getElementById('favoritesGrid');
+      const badge = document.getElementById('favCountBadge');
+      const favIds = AppState.getFavorites();
+
+      if (badge) badge.textContent = `${favIds.length} เล่ม`;
+
+      if (favIds.length === 0) {
+        grid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align: center; padding: 80px 20px; background: var(--color-bg-card); border-radius: var(--radius-lg); border: 1px dashed var(--color-border);">
+            <div style="width: 80px; height: 80px; border-radius: 50%; background: #fee2e2; color: #e11d48; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto 18px;">
+              <i class="fi fi-rr-heart"></i>
+            </div>
+            <h3 style="margin-bottom: 8px;">ยังไม่มีหนังสือนวนิยายในรายการโปรด</h3>
+            <p style="color: var(--color-text-sub); max-width: 450px; margin: 0 auto 24px; font-size: 0.95rem;">
+              เมื่อคุณอ่านตัวอย่างและถูกใจเรื่องไหน สามารถกดที่รูปหัวใจเพื่อบันทึกไว้ในหน้านี้ได้ทันที
+            </p>
+            <a href="index.html" class="btn-yellow">สำรวจคลังนิยายเลย</a>
+          </div>
+        `;
+        return;
+      }
+
+      try {
+        const allBooks = await BookAPI.getAllBooks();
+        const favBooks = allBooks.filter(b => favIds.includes(b.book_id || b.id));
+
+        grid.innerHTML = favBooks.map(book => {
+          const bookId = book.book_id || book.id;
+          return `
+            <div class="book-item-card" id="card_fav_${bookId}">
+              <div class="book-item-cover">
+                <img src="${book.cover_url || 'assets/logo.png'}" alt="${book.title}" onerror="this.src='assets/logo.png';">
+                <span class="book-item-badge"><i class="fi fi-rr-bookmark"></i> ${book.genre || 'นวนิยาย'}</span>
+                <span class="book-item-badge badge-time"><i class="fi fi-rr-clock"></i> ${book.read_time || '1'} นาที</span>
+              </div>
+              <div class="book-item-content">
+                <div>
+                  <h4 class="book-item-title">${book.title}</h4>
+                  <div class="book-item-author">
+                    <i class="fi fi-rr-feather"></i> <span>${book.author || 'ไม่ระบุผู้แต่ง'}</span>
+                  </div>
+                  <div style="font-size: 0.8rem; color: var(--color-secondary); margin-top: 4px;">
+                    <i class="fi fi-rr-barcode"></i> ${book.call_number || '-'}
+                  </div>
+                </div>
+                <div class="book-item-actions">
+                  <a href="reader.html?id=${bookId}" class="book-item-read-btn">
+                    เข้าอ่านเรื่องนี้
+                  </a>
+                  <button class="book-item-fav-btn favorited" onclick="removeFromFavorites('${bookId}')" title="นำออกจากรายการโปรด">
+                    <i class="fi fi-sr-trash" style="color: #ef4444;"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error(err);
+        grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: #ef4444; padding: 40px;">เกิดข้อผิดพลาดในการโหลดข้อมูล</div>`;
+      }
+    }
+
+    function removeFromFavorites(bookId) {
+      AppState.toggleFavorite(bookId);
+      showToast('นำออกจากรายการโปรดแล้ว', 'info');
+      loadFavoritesPage();
+    }
+
+    function clearAllFavorites() {
+      if (confirm('คุณต้องการล้างรายการโปรดทั้งหมดใช่หรือไม่?')) {
+        localStorage.removeItem(AppState.FAVORITES_STORAGE_KEY);
+        showToast('ล้างรายการโปรดทั้งหมดเรียบร้อยแล้ว', 'success');
+        loadFavoritesPage();
+      }
+    }
+  </script>
+</body>
+</html>

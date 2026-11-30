@@ -1,0 +1,671 @@
+/* ====================================================================
+   Quick-Pick Automated Book - Reader Page Styles
+   Strictly Designed According to ระบบอ่านหนังสือ.pdf
+   ==================================================================== */
+
+.reader-page-wrapper {
+  max-width: 740px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 20px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ====================================================================
+   Reading Customization Controls (Paper Mode & Font Size)
+   ==================================================================== */
+.reader-controls-bar {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-label {
+  font-family: var(--font-heading);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--color-text-sub);
+}
+
+.paper-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paper-pill-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.82rem;
+  font-family: var(--font-heading);
+  font-weight: 500;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-main);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: var(--transition);
+}
+
+.paper-pill-btn.active {
+  background: var(--color-purple);
+  color: #ffffff;
+  border-color: var(--color-purple);
+}
+
+.paper-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid rgba(0,0,0,0.15);
+}
+
+.swatch-eyecare { background: #fdf6e2; }
+.swatch-white { background: #ffffff; }
+.swatch-dark { background: #26272e; }
+
+.font-size-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.font-btn {
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-main);
+}
+
+.font-btn.active {
+  background: var(--color-purple);
+  color: #ffffff;
+  border-color: var(--color-purple);
+}
+
+/* ====================================================================
+   Reader Content Area (Matches PDF)
+   ==================================================================== */
+.reader-article-box {
+  border-radius: var(--radius-lg);
+  padding: 36px 32px;
+  transition: background-color 0.3s ease, color 0.3s ease, font-size 0.2s ease;
+  position: relative;
+}
+
+/* Paper mode variants */
+.reader-article-box.paper-eyecare {
+  background-color: var(--paper-eyecare-bg);
+  color: var(--paper-eyecare-text);
+  box-shadow: 0 4px 20px rgba(180, 160, 120, 0.15);
+}
+
+.reader-article-box.paper-white {
+  background-color: var(--paper-white-bg);
+  color: var(--paper-white-text);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border);
+}
+
+.reader-article-box.paper-dark {
+  background-color: var(--paper-dark-bg);
+  color: var(--paper-dark-text);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* Font size variants */
+.reader-article-box.font-small .excerpt-text {
+  font-size: 14pt;
+  line-height: 1.85;
+}
+
+.reader-article-box.font-medium .excerpt-text {
+  font-size: 16pt;
+  line-height: 1.95;
+}
+
+.reader-article-box.font-large .excerpt-text {
+  font-size: 20pt;
+  line-height: 2.05;
+}
+
+.book-title-meta {
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.85;
+  margin-bottom: 14px;
+}
+
+.excerpt-heading {
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin-bottom: 24px;
+  color: inherit;
+}
+
+.excerpt-text {
+  text-align: justify;
+  text-justify: inter-cluster;
+  letter-spacing: 0.2px;
+  font-family: var(--font-body);
+  color: inherit;
+}
+
+/* ====================================================================
+   Book Details Purple Card (Matches PDF)
+   ==================================================================== */
+.book-card-purple {
+  background-color: #d983f2;
+  border-radius: 20px;
+  padding: 22px 24px;
+  color: #ffffff;
+  display: flex;
+  gap: 20px;
+  box-shadow: 0 8px 24px rgba(217, 131, 242, 0.35);
+  position: relative;
+}
+
+@media (max-width: 600px) {
+  .book-card-purple {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+}
+
+.book-card-cover-wrapper {
+  width: 140px;
+  min-width: 140px;
+  height: 190px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  background-color: #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book-card-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.book-card-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #a5d8ff, #74c0fc);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #1864ab;
+  padding: 12px;
+  text-align: center;
+  gap: 6px;
+}
+
+.book-card-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.book-card-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.book-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .book-meta-row {
+    justify-content: center;
+  }
+}
+
+.book-meta-icon {
+  font-size: 1.25rem;
+  width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+
+.book-card-bottom-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+@media (max-width: 600px) {
+  .book-card-bottom-actions {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+.btn-favorite-heart {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #a3a3a3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.btn-favorite-heart:hover {
+  transform: scale(1.08);
+}
+
+.btn-favorite-heart.favorited {
+  color: #e11d48;
+}
+
+.btn-opac-pill {
+  flex: 1;
+  background-color: var(--color-yellow);
+  color: #000000;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 11px 20px;
+  border-radius: var(--radius-full);
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-opac-pill:hover {
+  background-color: var(--color-yellow-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+/* ====================================================================
+   Action Buttons (Under Card: Rating & Randomize)
+   ==================================================================== */
+.reader-sub-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 500px) {
+  .reader-sub-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.btn-action-yellow {
+  background-color: var(--color-yellow);
+  color: #000000;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding: 13px 20px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: var(--shadow-yellow);
+  transition: var(--transition);
+}
+
+.btn-action-yellow:hover {
+  background-color: var(--color-yellow-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(255, 214, 0, 0.45);
+}
+
+/* ====================================================================
+   Comments Section (Matches PDF Design)
+   ==================================================================== */
+.comments-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 10px;
+}
+
+.comments-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.comment-input-card {
+  background-color: #f1e2f7;
+  border-radius: 18px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="dark"] .comment-input-card {
+  background-color: #2b2333;
+}
+
+.comment-textarea {
+  width: 100%;
+  min-height: 85px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  color: var(--color-text-main);
+  resize: vertical;
+}
+
+.comment-textarea::placeholder {
+  color: #a491ac;
+}
+
+.comment-input-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-submit-comment {
+  background-color: var(--color-yellow);
+  color: #000000;
+  padding: 10px 24px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.98rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-yellow);
+  transition: var(--transition);
+  cursor: pointer;
+}
+
+.btn-submit-comment:hover {
+  background-color: var(--color-yellow-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(255, 214, 0, 0.45);
+}
+
+.comment-action-link.liked {
+  color: #ffd600;
+  font-weight: 700;
+}
+
+.comment-action-link.liked i {
+  color: #ffd600;
+}
+
+/* ====================================================================
+   Book Rating Section Under Comment Input (Requirement 2)
+   Designed with the exact same UI style as comment submit button
+   ==================================================================== */
+.book-rating-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(217, 131, 242, 0.4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+[data-theme="dark"] .book-rating-box {
+  border-top-color: rgba(255, 255, 255, 0.15);
+}
+
+.book-rating-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.book-rating-heading {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.book-rating-status-text {
+  font-size: 0.82rem;
+  color: var(--color-text-sub);
+}
+
+.book-rating-action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.book-rating-stars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.65rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.star-rating-btn {
+  color: #d1c8d6;
+  transition: transform 0.15s ease, color 0.15s ease;
+  line-height: 1;
+}
+
+.star-rating-btn:hover {
+  transform: scale(1.2);
+}
+
+.star-rating-btn.active {
+  color: #ffd600;
+  text-shadow: 0 1px 4px rgba(255, 214, 0, 0.4);
+}
+
+/* Same UI styling as .btn-submit-comment */
+.btn-rate-book-yellow {
+  background-color: var(--color-yellow);
+  color: #000000;
+  padding: 10px 22px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-yellow);
+  transition: var(--transition);
+  cursor: pointer;
+  border: none;
+  outline: none;
+}
+
+.btn-rate-book-yellow:hover {
+  background-color: var(--color-yellow-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(255, 214, 0, 0.45);
+}
+
+/* Comment Item List */
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.comment-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.comment-avatar {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 50%;
+  background: var(--color-purple);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.comment-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comment-author-name {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.comment-bubble {
+  background-color: #d983f2;
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  box-shadow: 0 4px 12px rgba(217, 131, 242, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-bubble-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding-top: 4px;
+}
+
+.comment-action-link {
+  color: #ffffff;
+  opacity: 0.95;
+  cursor: pointer;
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 0.2s;
+}
+
+.comment-action-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* Nested Reply (Right aligned as shown in PDF) */
+.comment-reply-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 8px;
+  padding-left: 40px;
+}
+
+.reply-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 85%;
+}
+
+.reply-author-name {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.reply-bubble {
+  background-color: #d983f2;
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 12px 18px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  box-shadow: 0 4px 12px rgba(217, 131, 242, 0.25);
+  width: 100%;
+}
+
+.reply-bubble-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding-top: 4px;
+}

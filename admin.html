@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ส่วนจัดการแอดมิน (Admin Hub) | Quick-Pick Automated Book</title>
+  
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <!-- Admin Application Root -->
+  <main class="admin-wrapper" id="adminHubWrapper">
+    <!-- Admin Header -->
+    <header class="admin-header">
+      <div class="admin-title-group">
+        <h1>
+          <i class="fi fi-rr-apps" style="color: var(--color-purple);"></i> ส่วนจัดการแอดมิน (Admin Management Hub)
+        </h1>
+        <p>ศูนย์รวมการบริหารจัดการระบบ Quick-Pick Automated Book สำนักหอสมุด มหาวิทยาลัยบูรพา</p>
+      </div>
+      <div class="admin-top-actions">
+        <a href="profile.html" class="btn-outline"><i class="fi fi-rr-user"></i> แก้ไขโปรไฟล์</a>
+        <a href="index.html" class="btn-yellow"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
+      </div>
+    </header>
+
+    <!-- Subnav Links Bar -->
+    <nav class="admin-subnav-bar">
+      <a href="admin.html" class="admin-subnav-link active">
+        <i class="fi fi-rr-apps"></i> หน้าหลักผู้ดูแล
+      </a>
+      <a href="admin-books.html" class="admin-subnav-link">
+        <i class="fi fi-rr-book-alt"></i> จัดการรายการหนังสือ
+      </a>
+      <a href="admin-stats.html" class="admin-subnav-link">
+        <i class="fi fi-rr-chart-histogram"></i> สถิติการใช้งาน
+      </a>
+      <a href="admin-comments.html" class="admin-subnav-link">
+        <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
+      </a>
+    </nav>
+
+    <!-- Quick Overview Stats Strip -->
+    <div class="stats-cards-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #10b981; background: #d1fae5;">
+          <i class="fi fi-rr-books"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="quickTotalBooks">...</div>
+          <div class="stat-label">หนังสือในคลังชีตทั้งหมด</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon">
+          <i class="fi fi-rr-eye"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="quickVisits">...</div>
+          <div class="stat-label">ยอดเข้าชมจริงของผู้ใช้</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #0284c7; background: #e0f2fe;">
+          <i class="fi fi-rr-cursor-finger"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="quickOpac">...</div>
+          <div class="stat-label">ยอดคลิก OPAC จริง</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #eab308; background: #fef9c3;">
+          <i class="fi fi-rr-star"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="quickRating">...</div>
+          <div class="stat-label">คะแนนความพึงพอใจจริง</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 Core Management Cards (Requirement 1 & 2) -->
+    <div style="margin-top: 10px;">
+      <h2 style="font-size: 1.4rem; margin-bottom: 6px;">เลือกเมนูการจัดการ</h2>
+      <p style="color: var(--color-text-sub); font-size: 0.92rem; margin-bottom: 20px;">
+        คลิกเลือกเมนูที่ต้องการเพื่อเข้าสู่หน้าเว็บเพจการจัดการเฉพาะด้าน
+      </p>
+    </div>
+
+    <div class="admin-hub-grid">
+      <!-- 1. จัดการรายการหนังสือ -->
+      <a href="admin-books.html" class="admin-hub-card">
+        <div>
+          <div class="admin-hub-card-icon">
+            <i class="fi fi-rr-book-alt"></i>
+          </div>
+          <h3 class="admin-hub-card-title">จัดการรายการหนังสือ</h3>
+          <p class="admin-hub-card-desc">
+            ดึงข้อมูลหนังสือนวนิยายจาก Google Sheets ทั้งหมด สามารถเลือกเปิดหรือปิดการแสดงผลรายเล่ม เพิ่ม ลบ และแก้ไขเนื้อหาคำโปรยได้โดยตรง
+          </p>
+        </div>
+        <button class="btn-yellow admin-hub-card-btn">
+          <i class="fi fi-rr-arrow-right"></i> เข้าจัดการรายการหนังสือ
+        </button>
+      </a>
+
+      <!-- 2. สถิติการใช้งาน -->
+      <a href="admin-stats.html" class="admin-hub-card">
+        <div>
+          <div class="admin-hub-card-icon" style="color: #0284c7; background: #e0f2fe;">
+            <i class="fi fi-rr-chart-histogram"></i>
+          </div>
+          <h3 class="admin-hub-card-title">สถิติการใช้งานจริง</h3>
+          <p class="admin-hub-card-desc">
+            รายงานสถิติจากการใช้งานจริงของผู้ใช้ บันทึกยอดเข้าชม ช่วงเวลาที่เข้าชมมากที่สุด (Peak Times) ยอดคลิกส่งต่อไปยัง Web OPAC และผลประเมินความพึงพอใจ
+          </p>
+        </div>
+        <button class="btn-yellow admin-hub-card-btn">
+          <i class="fi fi-rr-arrow-right"></i> เข้าดูสถิติการใช้งาน
+        </button>
+      </a>
+
+      <!-- 3. จัดการความคิดเห็น -->
+      <a href="admin-comments.html" class="admin-hub-card">
+        <div>
+          <div class="admin-hub-card-icon" style="color: #8c3b9b; background: var(--color-purple-light);">
+            <i class="fi fi-rr-comment-alt"></i>
+          </div>
+          <h3 class="admin-hub-card-title">จัดการความคิดเห็น</h3>
+          <p class="admin-hub-card-desc">
+            ตรวจสอบความคิดเห็นและข้อความที่ผู้ใช้แสดงไว้ในแต่ละเรื่อง ตรวจสอบยอดกดถูกใจ และลบความคิดเห็นที่ไม่เหมาะสมออกจากระบบ
+          </p>
+        </div>
+        <button class="btn-yellow admin-hub-card-btn">
+          <i class="fi fi-rr-arrow-right"></i> เข้าจัดการความคิดเห็น
+        </button>
+      </a>
+    </div>
+
+  </main>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- JS Separation -->
+  <script src="js/books_data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Check admin auth
+      const user = AppState.getUser();
+      if (!user || user.role !== 'admin') {
+        window.location.href = 'admin-login.html';
+        return;
+      }
+
+      // Populate quick stats
+      const stats = AppState.getStats();
+      document.getElementById('quickVisits').textContent = stats.visits || 0;
+      document.getElementById('quickOpac').textContent = stats.opacClicks || 0;
+
+      const ratings = stats.ratings || [];
+      if (ratings.length > 0) {
+        const avg = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+        document.getElementById('quickRating').textContent = `${avg} / 5.0`;
+      } else {
+        document.getElementById('quickRating').textContent = 'รอการประเมิน';
+      }
+
+      try {
+        const books = await BookAPI.getAllBooks();
+        document.getElementById('quickTotalBooks').textContent = `${books.length} เล่ม`;
+      } catch (e) {
+        document.getElementById('quickTotalBooks').textContent = '30 เล่ม';
+      }
+    });
+  </script>
+</body>
+</html>

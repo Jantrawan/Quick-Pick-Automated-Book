@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการความคิดเห็น | Quick-Pick Automated Book</title>
+  
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <!-- Admin Comments Page Wrapper -->
+  <main class="admin-wrapper">
+    <!-- Header -->
+    <header class="admin-header">
+      <div class="admin-title-group">
+        <h1>
+          <i class="fi fi-rr-comment-alt" style="color: var(--color-purple);"></i> จัดการความคิดเห็น (Comments Moderation)
+        </h1>
+        <p>ตรวจสอบความคิดเห็นของผู้ใช้ในแต่ละนวนิยาย ดูยอดถูกใจ และลบข้อความที่ไม่เหมาะสมออกจากระบบ</p>
+      </div>
+      <div class="admin-top-actions">
+        <a href="admin.html" class="btn-outline"><i class="fi fi-rr-arrow-left"></i> กลับหน้าหลักแอดมิน</a>
+        <a href="index.html" class="btn-yellow"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
+      </div>
+    </header>
+
+    <!-- Subnav Links Bar -->
+    <nav class="admin-subnav-bar">
+      <a href="admin.html" class="admin-subnav-link">
+        <i class="fi fi-rr-apps"></i> หน้าหลักผู้ดูแล
+      </a>
+      <a href="admin-books.html" class="admin-subnav-link">
+        <i class="fi fi-rr-book-alt"></i> จัดการรายการหนังสือ
+      </a>
+      <a href="admin-stats.html" class="admin-subnav-link">
+        <i class="fi fi-rr-chart-histogram"></i> สถิติการใช้งาน
+      </a>
+      <a href="admin-comments.html" class="admin-subnav-link active">
+        <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
+      </a>
+    </nav>
+
+    <!-- Comments Table Container -->
+    <div class="admin-table-container">
+      <div class="table-toolbar">
+        <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <span>ความคิดเห็นทั้งหมดในระบบ</span>
+          <span class="status-badge active" id="commentsCountBadge">0 ข้อความ</span>
+        </div>
+        <input type="text" id="commentSearchInput" placeholder="ค้นหาข้อความ, ผู้แสดงความเห็น..." class="form-input" style="max-width: 260px; padding: 8px 14px; font-size: 0.88rem;" oninput="applyCommentFilter()">
+      </div>
+
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th style="width: 220px;">นวนิยาย</th>
+              <th style="width: 170px;">ผู้แสดงความคิดเห็น</th>
+              <th>ข้อความความคิดเห็น</th>
+              <th style="width: 110px;">ยอดถูกใจ</th>
+              <th style="width: 130px;">การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="adminCommentsTbody">
+            <tr>
+              <td colspan="5" style="text-align: center; padding: 40px; color: var(--color-text-sub);">
+                กำลังโหลดความคิดเห็น...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- JS Separation -->
+  <script src="js/books_data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let allCommentsFlat = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Check admin auth
+      const user = AppState.getUser();
+      if (!user || user.role !== 'admin') {
+        window.location.href = 'admin-login.html';
+        return;
+      }
+      await loadCommentsData();
+    });
+
+    async function loadCommentsData() {
+      const raw = localStorage.getItem(AppState.COMMENTS_STORAGE_KEY);
+      const allComments = raw ? JSON.parse(raw) : AppState.getDefaultComments();
+
+      let books = [];
+      try {
+        books = await BookAPI.getAllBooks();
+      } catch (e) {}
+
+      allCommentsFlat = [];
+      Object.keys(allComments).forEach(bookId => {
+        const list = allComments[bookId] || [];
+        const book = books.find(b => (b.book_id || b.id) === bookId);
+        const bookTitle = book ? book.title : (bookId === 'bk001' ? 'เบญจทีรฆันดร' : bookId);
+
+        list.forEach(c => {
+          allCommentsFlat.push({
+            bookId,
+            bookTitle,
+            id: c.id,
+            author: c.author,
+            text: c.text,
+            likes: c.likes || 0,
+            timestamp: c.timestamp || 'เมื่อสักครู่'
+          });
+
+          // Also include replies if any
+          if (c.replies && c.replies.length > 0) {
+            c.replies.forEach(r => {
+              allCommentsFlat.push({
+                bookId,
+                bookTitle: `${bookTitle} (ตอบกลับ)`,
+                id: r.id,
+                parentId: c.id,
+                author: r.author,
+                text: r.text,
+                likes: 0,
+                timestamp: r.timestamp || 'เมื่อสักครู่'
+              });
+            });
+          }
+        });
+      });
+
+      renderCommentsTable(allCommentsFlat);
+    }
+
+    function renderCommentsTable(items) {
+      const tbody = document.getElementById('adminCommentsTbody');
+      const badge = document.getElementById('commentsCountBadge');
+      if (badge) badge.textContent = `${items.length} ข้อความ`;
+
+      if (items.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="5" style="text-align: center; padding: 40px; color: var(--color-text-sub);">ไม่พบความคิดเห็นในระบบ</td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = items.map(c => `
+        <tr>
+          <td>
+            <div style="font-weight: 600; font-size: 0.95rem; color: var(--color-purple-dark);">
+              <i class="fi fi-rr-book-alt"></i> ${c.bookTitle}
+            </div>
+          </td>
+          <td>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--color-purple-light); color: var(--color-purple-dark); display: flex; align-items: center; justify-content: center; font-size: 0.85rem;">
+                <i class="fi fi-rr-user"></i>
+              </div>
+              <span style="font-weight: 600;">${c.author || 'บุคคลทั่วไป'}</span>
+            </div>
+          </td>
+          <td>
+            <div style="font-size: 0.95rem; line-height: 1.5;">${c.text}</div>
+            <div style="font-size: 0.78rem; color: var(--color-text-sub); margin-top: 4px;">${c.timestamp}</div>
+          </td>
+          <td>
+            <span style="font-weight: 700; color: #e11d48; display: inline-flex; align-items: center; gap: 4px;">
+              <i class="fi fi-sr-heart"></i> ${c.likes}
+            </span>
+          </td>
+          <td>
+            <button class="action-btn action-btn-delete" style="cursor: pointer;" onclick="deleteComment('${c.bookId}', '${c.id}', '${c.parentId || ''}')" title="ลบข้อความนี้">
+              <i class="fi fi-rr-trash"></i> ลบ
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function applyCommentFilter() {
+      const q = (document.getElementById('commentSearchInput').value || '').toLowerCase().trim();
+      if (!q) {
+        renderCommentsTable(allCommentsFlat);
+        return;
+      }
+      const filtered = allCommentsFlat.filter(c =>
+        c.text.toLowerCase().includes(q) ||
+        c.author.toLowerCase().includes(q) ||
+        c.bookTitle.toLowerCase().includes(q)
+      );
+      renderCommentsTable(filtered);
+    }
+
+    function deleteComment(bookId, commentId, parentId) {
+      if (confirm('คุณต้องการลบความคิดเห็นนี้ใช่หรือไม่?')) {
+        const raw = localStorage.getItem(AppState.COMMENTS_STORAGE_KEY);
+        if (!raw) return;
+        const all = JSON.parse(raw);
+
+        if (all[bookId]) {
+          if (parentId) {
+            // Reply deletion
+            const parent = all[bookId].find(c => c.id === parentId);
+            if (parent && parent.replies) {
+              parent.replies = parent.replies.filter(r => r.id !== commentId);
+            }
+          } else {
+            // Root comment deletion
+            all[bookId] = all[bookId].filter(c => c.id !== commentId);
+          }
+
+          localStorage.setItem(AppState.COMMENTS_STORAGE_KEY, JSON.stringify(all));
+          showToast('ลบความคิดเห็นเรียบร้อยแล้ว', 'success');
+          loadCommentsData();
+        }
+      }
+    }
+  </script>
+</body>
+</html>
