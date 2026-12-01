@@ -77,9 +77,10 @@ const AppState = {
    * Set logged-in user
    */
   setUser(userData) {
-    localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(userData));
+    if (!userData) { this.logout(); return; }
+    const { password, ...safeUser } = userData;
+    localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(safeUser));
   },
-
   /**
    * Log out user
    */
@@ -92,7 +93,7 @@ const AppState = {
    */
   isAdmin() {
     const user = this.getUser();
-    return user && (user.role === 'admin' || user.username === 'admin');
+    return !!(user && user.role === 'admin'); // FIX
   },
 
   /**
@@ -382,3 +383,4 @@ const AppState = {
     localStorage.setItem(this.STATS_STORAGE_KEY, JSON.stringify(stats));
   }
 };
+

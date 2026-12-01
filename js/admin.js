@@ -3,7 +3,7 @@
  * Synced with Google Sheets via Google Apps Script API.
  */
 
-const ADMIN_PASSCODE = '020420jwf555';
+// FIX: no hard-coded admin password.
 let adminBooks = [];
 let activeAdminTab = 'books'; // 'books', 'stats', 'comments'
 
@@ -14,37 +14,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 /**
  * Verify Admin authentication
  */
+// FIX: verify Firebase identity and protected Firestore role.
 function checkAdminAuth() {
-  const user = AppState.getUser();
-  if (user && user.role === 'admin') {
-    initAdminDashboard();
-  } else {
-    showAdminLoginPrompt();
-  }
+  if (!firebaseAuth || !firebaseDb) { showToast('Firebase ยังไม่พร้อม', 'error'); return; }
+  firebaseAuth.onAuthStateChanged(async user => {
+    if (!user) { AppState.setUser(null); showAdminLoginPrompt(); return; }
+    try {
+      const snap = await firebaseDb.collection('users').doc(user.uid).get();
+      if (!snap.exists || snap.data().role !== 'admin') { showAdminLoginPrompt(); return; }
+      const p = snap.data();
+      AppState.setUser({ uid: user.uid, username: p.username, name: p.name,
+        email: user.email, avatar: user.photoURL, role: 'admin' });
+      renderNavbar();
+      await initAdminDashboard();
+    } catch (err) { console.error(err); showToast('ตรวจสอบสิทธิ์ไม่สำเร็จ', 'error'); }
+  });
 }
-
 function showAdminLoginPrompt() {
-  window.location.href = 'admin-login.html';
+  window.location.replace('admin-login.html');
 }
-
-function handleAdminLogin(e) {
-  e.preventDefault();
-  const input = document.getElementById('adminPassInput').value.trim();
-  if (input === ADMIN_PASSCODE) {
-    AppState.setUser({
-      username: 'admin',
-      name: 'ผู้ดูแลระบบหอสมุด',
-      email: 'admin@buulibrary.buu.ac.th',
-      role: 'admin'
-    });
-    showToast('เข้าสู่ระบบแอดมินสำเร็จ', 'success');
-    renderNavbar();
-    initAdminDashboard();
-  } else {
-    showToast('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
-  }
-}
-
 /**
  * Initialize Dashboard layout and tabs
  */
@@ -540,3 +528,4 @@ function deleteCommentAction(bookId, commentId) {
     }
   }
 }
+

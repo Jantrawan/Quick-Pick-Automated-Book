@@ -84,37 +84,43 @@
   <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
 
+  <!-- Firebase SDKs & Config -->
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <script src="js/firebase-config.js"></script>
+
   <!-- JS Separation -->
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      // If already logged in as admin, redirect directly
-      const user = AppState.getUser();
-      if (user && user.role === 'admin') {
-        window.location.href = 'admin.html';
-      }
-    });
-
-    function handleDedicatedAdminAuth(e) {
+    // FIX: use real Firebase account and verify role before redirect.
+    async function handleDedicatedAdminAuth(e) {
       e.preventDefault();
-      const userInp = document.getElementById('adminUsernameInput').value.trim();
-      const passInp = document.getElementById('adminPasswordInput').value.trim();
-
-      if (passInp === '020420jwf555' && (userInp === 'admin' || userInp === 'admin@buulibrary.buu.ac.th')) {
-        AppState.setUser({
-          username: 'admin',
-          name: 'ผู้ดูแลระบบหอสมุด',
-          email: 'admin@buulibrary.buu.ac.th',
-          role: 'admin'
-        });
-        showToast('เข้าสู่ระบบแอดมินสำเร็จ ยินดีต้อนรับ', 'success');
-        setTimeout(() => {
-          window.location.href = 'admin.html';
-        }, 500);
-      } else {
-        showToast('ชื่อผู้ใช้หรือรหัสผ่านแอดมินไม่ถูกต้อง', 'error');
+      const input = document.getElementById('adminUsernameInput').value.trim().toLowerCase();
+      const pass = document.getElementById('adminPasswordInput').value;
+      const email = input === 'admin' ? 'admin@buulibrary.buu.ac.th' : input;
+      try {
+        const result = await firebaseAuth.signInWithEmailAndPassword(email, pass);
+        const snap = await firebaseDb.collection('users').doc(result.user.uid).get();
+        if (!snap.exists || snap.data().role !== 'admin') {
+          await firebaseAuth.signOut(); AppState.setUser(null);
+          showToast('ไม่มีสิทธิ์ผู้ดูแลระบบ', 'error'); return;
+        }
+        const p = snap.data();
+        AppState.setUser({ uid: result.user.uid, username: p.username, name: p.name,
+          email: result.user.email, avatar: result.user.photoURL, role: 'admin' });
+        window.location.replace('admin.html');
+      } catch (err) {
+        console.error(err);
+        if (firebaseAuth && firebaseAuth.currentUser) await firebaseAuth.signOut().catch(console.error);
+        AppState.setUser(null);
+        showToast('เข้าสู่ระบบแอดมินไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
       }
     }
   </script>

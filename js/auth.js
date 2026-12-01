@@ -1,16 +1,52 @@
 /**
  * Quick-Pick Automated Book - Authentication Logic
- * Integrated with Firebase Auth & Firestore, with fallback support.
+ * Real Authentication with Firebase Auth & Firestore (No Mock/Offline Fallback)
  */
 
-document.addEventListener('DOMContentLoaded', () => {
-  // If already logged in, redirect to home
-  const user = AppState.getUser();
-  if (user) {
-    window.location.href = 'index.html';
-  }
-});
+// FIX: wait for real Firebase session, not localStorage.
+let authBusy = false;
+function routeUser(user) {
+  window.location.replace(user.role === 'admin' ? 'admin.html' : 'index.html');
+}
+async function syncUser(fbUser) {
+  const ref = firebaseDb.collection('users').doc(fbUser.uid);
+  const snap = await ref.get();
+  const p = snap.exists ? snap.data() : {};
+  let username = p.username;
+  if (!username) {
+    let baseName = (fbUser.displayName || (fbUser.email || 'member').split('@')[0])
+      .trim()
+      .replace(/[@#$%^&*()+=\[\]{};':"\\|,<>\/?]/g, '');
+    if (!baseName || baseName.toLowerCase() === 'admin') baseName = 'member';
 
+    username = baseName;
+    let counter = 1;
+    while (!(await firebaseDb.collection('users').where('usernameLower', '==', username.toLowerCase()).limit(1).get()).empty) {
+      username = `${baseName}${counter++}`;
+    }
+  }
+  const user = { uid: fbUser.uid, username, name: p.name || fbUser.displayName || username,
+    email: fbUser.email, avatar: p.photoURL || fbUser.photoURL || null,
+    role: p.role === 'admin' ? 'admin' : 'member' };
+  const update = { uid: user.uid, username, usernameLower: username.toLowerCase(),
+    name: user.name, email: user.email, photoURL: user.avatar,
+    lastLogin: firebase.firestore.FieldValue.serverTimestamp() };
+  if (!snap.exists) Object.assign(update, { role: 'member',
+    provider: fbUser.providerData[0]?.providerId || 'password',
+    createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  await ref.set(update, { merge: true });
+  AppState.setUser(user);
+  return user;
+}
+document.addEventListener('DOMContentLoaded', () => {
+  if (!firebaseAuth || !firebaseDb) return;
+  firebaseAuth.onAuthStateChanged(async user => {
+    if (authBusy) return;
+    if (!user) { AppState.setUser(null); return; }
+    try { routeUser(await syncUser(user)); }
+    catch (err) { console.error(err); AppState.setUser(null); showToast('โหลดโปรไฟล์ไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error'); }
+  });
+});
 function switchAuthTab(tab) {
   const loginForm = document.getElementById('loginForm');
   const registerForm = document.getElementById('registerForm');
@@ -31,228 +67,110 @@ function switchAuthTab(tab) {
 }
 
 /**
- * Handle Member Login (Email / Username & Password) with Firebase
+ * Look up registered email from Firestore using Username
  */
-async function handleLoginSubmit(e) {
-  e.preventDefault();
-  const usernameOrEmail = document.getElementById('loginUsername').value.trim();
-  const pass = document.getElementById('loginPassword').value.trim();
-
-  if (!usernameOrEmail || !pass) {
-    showToast('กรุณากรอกชื่อผู้ใช้หรืออีเมลและรหัสผ่าน', 'error');
-    return;
+async function resolveEmailFromUsername(usernameOrEmail) {
+  if (usernameOrEmail.includes('@')) {
+    return usernameOrEmail.trim().toLowerCase();
   }
 
-  // Admin shortcut check
-  if (pass === '020420jwf555' && (usernameOrEmail === 'admin' || usernameOrEmail.includes('admin'))) {
-    AppState.setUser({
-      username: 'admin',
-      name: 'ผู้ดูแลระบบหอสมุด',
-      email: 'admin@buulibrary.buu.ac.th',
-      role: 'admin'
-    });
-    showToast('เข้าสู่ระบบผู้ดูแลระบบสำเร็จ', 'success');
-    setTimeout(() => window.location.href = 'admin.html', 500);
-    return;
+  if (typeof firebaseDb === 'undefined' || !firebaseDb) {
+    throw new Error('FIRESTORE_UNAVAILABLE');
   }
 
-  showToast('กำลังตรวจสอบข้อมูลกับระบบ Firebase...', 'info');
+  const normalized = usernameOrEmail.trim().toLowerCase();
 
-  // Format email if user entered plain username
-  const email = usernameOrEmail.includes('@') ? usernameOrEmail : `${usernameOrEmail}@quickpick.buu.ac.th`;
+  // 1. Search by lowercase username (case-insensitive match)
+  let snapshot = await firebaseDb
+    .collection('users')
+    .where('usernameLower', '==', normalized)
+    .limit(1)
+    .get();
 
-  // Firebase Authentication
-  if (typeof firebaseAuth !== 'undefined' && firebaseAuth) {
-    try {
-      const userCredential = await firebaseAuth.signInWithEmailAndPassword(email, pass);
-      const fbUser = userCredential.user;
-
-      const userData = {
-        uid: fbUser.uid,
-        username: fbUser.displayName || usernameOrEmail,
-        name: fbUser.displayName || usernameOrEmail,
-        email: fbUser.email || email,
-        avatar: fbUser.photoURL || null,
-        role: 'member'
-      };
-
-      AppState.setUser(userData);
-      showToast('เข้าสู่ระบบผ่าน Firebase สำเร็จ ยินดีต้อนรับ!', 'success');
-      setTimeout(() => window.location.href = 'index.html', 600);
-      return;
-    } catch (fbErr) {
-      console.warn('Firebase login notice:', fbErr.code, fbErr.message);
-
-      // If wrong password
-      if (fbErr.code === 'auth/wrong-password' || fbErr.code === 'auth/invalid-credential') {
-        showToast('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
-        return;
-      }
-
-      // If user not found or offline/auth disabled, fallback to local login
-      if (fbErr.code === 'auth/user-not-found' || fbErr.code === 'auth/invalid-email') {
-        showToast('ไม่พบบัญชีนี้ในระบบ กรุณาตรวจสอบอีเมลหรือสมัครสมาชิก', 'error');
-        return;
-      }
-    }
+  // 2. Fallback search by exact username (for older records without usernameLower)
+  if (snapshot.empty) {
+    snapshot = await firebaseDb
+      .collection('users')
+      .where('username', '==', usernameOrEmail.trim())
+      .limit(1)
+      .get();
   }
 
-  // Fallback local member login
-  AppState.setUser({
-    username: usernameOrEmail,
-    name: usernameOrEmail,
-    email: email,
-    role: 'member'
-  });
+  if (snapshot.empty) {
+    return null;
+  }
 
-  showToast('เข้าสู่ระบบสำเร็จ ยินดีต้อนรับ!', 'success');
-  setTimeout(() => window.location.href = 'index.html', 600);
+  const userDoc = snapshot.docs[0].data();
+  return userDoc.email || null;
 }
 
 /**
- * Handle Member Registration with Firebase Auth & Firestore
+ * Handle Member Login (Username or Email & Password) with Firebase
  */
+// FIX: real Firebase authentication for all sign-in methods.
+async function runAuth(action) {
+  if (authBusy) return;
+  if (!firebaseAuth || !firebaseDb) { showToast('Firebase ยังไม่พร้อม', 'error'); return; }
+  authBusy = true;
+  try { await action(); }
+  catch (err) {
+    console.error('Firebase authentication:', err);
+    if (firebaseAuth.currentUser) await firebaseAuth.signOut().catch(console.error);
+    AppState.setUser(null);
+    const messages = {
+      'permission-denied': 'Firestore ไม่อนุญาต กรุณาตรวจสอบ Security Rules',
+      'auth/unauthorized-domain': 'กรุณาเพิ่มโดเมนใน Authorized domains',
+      'auth/popup-blocked': 'กรุณาอนุญาต Popup',
+      'auth/popup-closed-by-user': 'ยกเลิกการเข้าสู่ระบบ',
+      'auth/invalid-credential': 'ชื่อผู้ใช้ อีเมล หรือรหัสผ่านไม่ถูกต้อง',
+      'auth/email-already-in-use': 'อีเมลนี้ถูกใช้งานแล้ว',
+      'auth/operation-not-allowed': 'กรุณาเปิด Sign-in provider ใน Firebase'
+    };
+    showToast(messages[err.code] || 'เข้าสู่ระบบไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+  } finally { authBusy = false; }
+}
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById('loginUsername').value.trim();
+  const pass = document.getElementById('loginPassword').value;
+  await runAuth(async () => {
+    const email = await resolveEmailFromUsername(input);
+    if (!email) { showToast('ไม่พบชื่อผู้ใช้', 'error'); return; }
+    const result = await firebaseAuth.signInWithEmailAndPassword(email, pass);
+    routeUser(await syncUser(result.user));
+  });
+}
 async function handleRegisterSubmit(e) {
   e.preventDefault();
   const username = document.getElementById('regUsername').value.trim();
-  const email = document.getElementById('regEmail').value.trim();
-  const pass = document.getElementById('regPassword').value.trim();
-
-  if (!username || !email || !pass) {
-    showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
-    return;
+  const email = document.getElementById('regEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('regPassword').value;
+  if (!username || username.includes('@') || username.toLowerCase() === 'admin' || pass.length < 6) {
+    showToast('กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่าน', 'error'); return;
   }
-
-  if (pass.length < 6) {
-    showToast('รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร', 'error');
-    return;
-  }
-
-  showToast('กำลังลงทะเบียนกับ Firebase...', 'info');
-
-  if (typeof firebaseAuth !== 'undefined' && firebaseAuth) {
-    try {
-      // 1. Create User in Firebase Auth
-      const userCredential = await firebaseAuth.createUserWithEmailAndPassword(email, pass);
-      const fbUser = userCredential.user;
-
-      // 2. Update Display Name
-      await fbUser.updateProfile({ displayName: username });
-
-      // 3. Save User Profile in Firestore
-      if (typeof firebaseDb !== 'undefined' && firebaseDb) {
-        try {
-          await firebaseDb.collection('users').doc(fbUser.uid).set({
-            uid: fbUser.uid,
-            username: username,
-            name: username,
-            email: email,
-            role: 'member',
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-        } catch (dbErr) {
-          console.warn('Firestore user save note:', dbErr);
-        }
-      }
-
-      const userData = {
-        uid: fbUser.uid,
-        username: username,
-        name: username,
-        email: email,
-        avatar: null,
-        role: 'member'
-      };
-
-      AppState.setUser(userData);
-      showToast('สมัครสมาชิกผ่าน Firebase สำเร็จ ยินดีต้อนรับ!', 'success');
-      setTimeout(() => window.location.href = 'index.html', 600);
-      return;
-    } catch (fbErr) {
-      console.warn('Firebase register error:', fbErr);
-      if (fbErr.code === 'auth/email-already-in-use') {
-        showToast('อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบ', 'error');
-        return;
-      }
-      if (fbErr.code === 'auth/invalid-email') {
-        showToast('รูปแบบอีเมลไม่ถูกต้อง', 'error');
-        return;
-      }
-      showToast(fbErr.message || 'เกิดข้อผิดพลาดในการสมัครสมาชิก', 'error');
-      return;
+  await runAuth(async () => {
+    if (await resolveEmailFromUsername(username)) {
+      showToast('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว', 'error'); return;
     }
-  }
-
-  // Fallback local registration
-  AppState.setUser({
-    username: username,
-    name: username,
-    email: email,
-    role: 'member'
+    const { user } = await firebaseAuth.createUserWithEmailAndPassword(email, pass);
+    try {
+      await user.updateProfile({ displayName: username });
+      await firebaseDb.collection('users').doc(user.uid).set({
+        uid: user.uid, username, usernameLower: username.toLowerCase(), name: username,
+        email, photoURL: null, role: 'member', provider: 'password',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (err) { await user.delete().catch(console.error); throw err; }
+    routeUser(await syncUser(user));
   });
-
-  showToast('สมัครสมาชิกสำเร็จ ยินดีต้อนรับสู่ Quick-Pick!', 'success');
-  setTimeout(() => window.location.href = 'index.html', 600);
 }
-
-/**
- * Handle Firebase Google Login
- */
 async function handleFirebaseGoogleLogin() {
-  if (typeof firebaseAuth !== 'undefined' && firebaseAuth) {
-    try {
-      showToast('กำลังเปิดหน้าต่างเข้าสู่ระบบ Google...', 'info');
-      const provider = new firebase.auth.GoogleAuthProvider();
-      const result = await firebaseAuth.signInWithPopup(provider);
-      const fbUser = result.user;
-
-      // Sync with Firestore
-      if (typeof firebaseDb !== 'undefined' && firebaseDb) {
-        try {
-          await firebaseDb.collection('users').doc(fbUser.uid).set({
-            uid: fbUser.uid,
-            username: fbUser.displayName || 'Google User',
-            name: fbUser.displayName || 'Google User',
-            email: fbUser.email,
-            photoURL: fbUser.photoURL,
-            role: 'member',
-            lastLogin: firebase.firestore.FieldValue.serverTimestamp()
-          }, { merge: true });
-        } catch (e) {
-          console.warn('Firestore sync note:', e);
-        }
-      }
-
-      const userData = {
-        uid: fbUser.uid,
-        username: fbUser.displayName || 'Google User',
-        name: fbUser.displayName || 'Google User',
-        email: fbUser.email,
-        avatar: fbUser.photoURL || null,
-        role: 'member'
-      };
-
-      AppState.setUser(userData);
-      showToast(`เข้าสู่ระบบด้วย Google สำเร็จ: ยินดีต้อนรับคุณ ${userData.name}`, 'success');
-      setTimeout(() => window.location.href = 'index.html', 600);
-      return;
-    } catch (err) {
-      console.error('Firebase Google Login Error:', err);
-      if (err.code === 'auth/popup-closed-by-user') {
-        showToast('การเข้าสู่ระบบถูกยกเลิก', 'info');
-        return;
-      }
-      showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ Google: ' + (err.message || ''), 'error');
-    }
-  }
-
-  // Graceful fallback
-  AppState.setUser({
-    username: 'google_user',
-    name: 'นิสิต มหาวิทยาลัยบูรพา (Google)',
-    email: 'student@buu.ac.th',
-    role: 'member'
+  await runAuth(async () => {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const result = await firebaseAuth.signInWithPopup(provider);
+    routeUser(await syncUser(result.user));
   });
-  showToast('เข้าสู่ระบบด้วย Google สำเร็จ (โหมดออฟไลน์)', 'success');
-  setTimeout(() => window.location.href = 'index.html', 600);
 }
+

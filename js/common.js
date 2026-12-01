@@ -44,8 +44,7 @@ function renderNavbar() {
   let userActionHtml = '';
 
   if (user) {
-    const isAdmin = (user.role === 'admin' || user.username === 'admin');
-
+    const isAdmin = user.role === 'admin'; // FIX
     // Avatar image or icon
     const avatarHtml = user.avatar
       ? `<img src="${user.avatar}" alt="${user.name || user.username}" class="nav-avatar-img">`
@@ -367,10 +366,11 @@ function closeCommonModal() {
   if (root) root.innerHTML = '';
 }
 
-function handleLogout() {
-  AppState.logout();
-  showToast('ออกจากระบบสำเร็จ', 'info');
-  setTimeout(() => {
-    window.location.href = 'index.html';
-  }, 500);
+async function handleLogout() {
+  try {
+    if (typeof firebaseAuth !== 'undefined' && firebaseAuth) await firebaseAuth.signOut();
+    AppState.logout();
+    window.location.replace('index.html');
+  } catch (err) { console.error(err); showToast('ออกจากระบบไม่สำเร็จ', 'error'); }
 }
+
