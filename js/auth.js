@@ -3,15 +3,17 @@
  * Real Authentication with Firebase Auth & Firestore (No Mock/Offline Fallback)
  */
 
-// FIX: wait for real Firebase session, not localStorage.
 let authBusy = false;
+
 function routeUser(user) {
   window.location.replace(user.role === 'admin' ? 'admin.html' : 'index.html');
 }
+
 async function syncUser(fbUser) {
   const ref = firebaseDb.collection('users').doc(fbUser.uid);
   const snap = await ref.get();
   const p = snap.exists ? snap.data() : {};
+
   let username = p.username;
   if (!username) {
     let baseName = (fbUser.displayName || (fbUser.email || 'member').split('@')[0])
@@ -25,28 +27,57 @@ async function syncUser(fbUser) {
       username = `${baseName}${counter++}`;
     }
   }
-  const user = { uid: fbUser.uid, username, name: p.name || fbUser.displayName || username,
-    email: fbUser.email, avatar: p.photoURL || fbUser.photoURL || null,
-    role: p.role === 'admin' ? 'admin' : 'member' };
-  const update = { uid: user.uid, username, usernameLower: username.toLowerCase(),
-    name: user.name, email: user.email, photoURL: user.avatar,
-    lastLogin: firebase.firestore.FieldValue.serverTimestamp() };
-  if (!snap.exists) Object.assign(update, { role: 'member',
-    provider: fbUser.providerData[0]?.providerId || 'password',
-    createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+
+  const user = {
+    uid: fbUser.uid,
+    username,
+    name: p.name || fbUser.displayName || username,
+    email: fbUser.email,
+    avatar: p.photoURL || fbUser.photoURL || null,
+    role: p.role === 'admin' ? 'admin' : 'member'
+  };
+
+  const update = {
+    uid: user.uid,
+    username,
+    usernameLower: username.toLowerCase(),
+    name: user.name,
+    email: user.email,
+    photoURL: user.avatar,
+    lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  if (!snap.exists) {
+    Object.assign(update, {
+      role: 'member',
+      provider: fbUser.providerData[0]?.providerId || 'password',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+
   await ref.set(update, { merge: true });
   AppState.setUser(user);
   return user;
 }
+
 document.addEventListener('DOMContentLoaded', () => {
   if (!firebaseAuth || !firebaseDb) return;
-  firebaseAuth.onAuthStateChanged(async user => {
+  firebaseAuth.onAuthStateChanged(async (user) => {
     if (authBusy) return;
-    if (!user) { AppState.setUser(null); return; }
-    try { routeUser(await syncUser(user)); }
-    catch (err) { console.error(err); AppState.setUser(null); showToast('โหลดโปรไฟล์ไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error'); }
+    if (!user) {
+      AppState.setUser(null);
+      return;
+    }
+    try {
+      routeUser(await syncUser(user));
+    } catch (err) {
+      console.error(err);
+      AppState.setUser(null);
+      showToast('โหลดโปรไฟล์ไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+    }
   });
 });
+
 function switchAuthTab(tab) {
   const loginForm = document.getElementById('loginForm');
   const registerForm = document.getElementById('registerForm');
@@ -105,15 +136,18 @@ async function resolveEmailFromUsername(usernameOrEmail) {
 }
 
 /**
- * Handle Member Login (Username or Email & Password) with Firebase
+ * Handle Member Login & Registration with Firebase
  */
-// FIX: real Firebase authentication for all sign-in methods.
 async function runAuth(action) {
   if (authBusy) return;
-  if (!firebaseAuth || !firebaseDb) { showToast('Firebase ยังไม่พร้อม', 'error'); return; }
+  if (!firebaseAuth || !firebaseDb) {
+    showToast('Firebase ยังไม่พร้อม', 'error');
+    return;
+  }
   authBusy = true;
-  try { await action(); }
-  catch (err) {
+  try {
+    await action();
+  } catch (err) {
     console.error('Firebase authentication:', err);
     if (firebaseAuth.currentUser) await firebaseAuth.signOut().catch(console.error);
     AppState.setUser(null);
@@ -127,44 +161,63 @@ async function runAuth(action) {
       'auth/operation-not-allowed': 'กรุณาเปิด Sign-in provider ใน Firebase'
     };
     showToast(messages[err.code] || 'เข้าสู่ระบบไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
-  } finally { authBusy = false; }
+  } finally {
+    authBusy = false;
+  }
 }
+
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const input = document.getElementById('loginUsername').value.trim();
   const pass = document.getElementById('loginPassword').value;
   await runAuth(async () => {
     const email = await resolveEmailFromUsername(input);
-    if (!email) { showToast('ไม่พบชื่อผู้ใช้', 'error'); return; }
+    if (!email) {
+      showToast('ไม่พบชื่อผู้ใช้', 'error');
+      return;
+    }
     const result = await firebaseAuth.signInWithEmailAndPassword(email, pass);
     routeUser(await syncUser(result.user));
   });
 }
+
 async function handleRegisterSubmit(e) {
   e.preventDefault();
   const username = document.getElementById('regUsername').value.trim();
   const email = document.getElementById('regEmail').value.trim().toLowerCase();
   const pass = document.getElementById('regPassword').value;
   if (!username || username.includes('@') || username.toLowerCase() === 'admin' || pass.length < 6) {
-    showToast('กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่าน', 'error'); return;
+    showToast('กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่าน', 'error');
+    return;
   }
   await runAuth(async () => {
     if (await resolveEmailFromUsername(username)) {
-      showToast('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว', 'error'); return;
+      showToast('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว', 'error');
+      return;
     }
     const { user } = await firebaseAuth.createUserWithEmailAndPassword(email, pass);
     try {
       await user.updateProfile({ displayName: username });
       await firebaseDb.collection('users').doc(user.uid).set({
-        uid: user.uid, username, usernameLower: username.toLowerCase(), name: username,
-        email, photoURL: null, role: 'member', provider: 'password',
+        uid: user.uid,
+        username,
+        usernameLower: username.toLowerCase(),
+        name: username,
+        email,
+        photoURL: null,
+        role: 'member',
+        provider: 'password',
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         lastLogin: firebase.firestore.FieldValue.serverTimestamp()
       });
-    } catch (err) { await user.delete().catch(console.error); throw err; }
+    } catch (err) {
+      await user.delete().catch(console.error);
+      throw err;
+    }
     routeUser(await syncUser(user));
   });
 }
+
 async function handleFirebaseGoogleLogin() {
   await runAuth(async () => {
     const provider = new firebase.auth.GoogleAuthProvider();
@@ -173,4 +226,3 @@ async function handleFirebaseGoogleLogin() {
     routeUser(await syncUser(result.user));
   });
 }
-
