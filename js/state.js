@@ -1,6 +1,6 @@
 /**
  * Quick-Pick Automated Book - State Management
- * Handles user authentication, favorites, reading history, comments, and statistics.
+ * Handles user authentication, favorites, reading history, comments, and Firebase statistics.
  */
 
 const AppState = {
@@ -12,9 +12,6 @@ const AppState = {
   LIKED_COMMENTS_STORAGE_KEY: 'quickpick_liked_comments',
   STATS_STORAGE_KEY: 'quickpick_stats',
 
-  /**
-   * Check if user has liked a specific comment
-   */
   getLikedComments() {
     try {
       const liked = localStorage.getItem(this.LIKED_COMMENTS_STORAGE_KEY);
@@ -29,41 +26,6 @@ const AppState = {
     return list.includes(commentId);
   },
 
-  /**
-   * Toggle comment like (1 click = like, repeat click = unlike)
-   */
-  toggleCommentLike(bookId, commentId) {
-    const raw = localStorage.getItem(this.COMMENTS_STORAGE_KEY);
-    const allComments = raw ? JSON.parse(raw) : this.getDefaultComments();
-
-    if (!allComments[bookId]) return { liked: false, likes: 0 };
-    const comment = allComments[bookId].find(c => c.id === commentId);
-    if (!comment) return { liked: false, likes: 0 };
-
-    let likedList = this.getLikedComments();
-    const isAlreadyLiked = likedList.includes(commentId);
-    let finalLikedState = false;
-
-    if (isAlreadyLiked) {
-      // Unlike
-      likedList = likedList.filter(id => id !== commentId);
-      comment.likes = Math.max(0, (comment.likes || 1) - 1);
-      finalLikedState = false;
-    } else {
-      // Like
-      likedList.push(commentId);
-      comment.likes = (comment.likes || 0) + 1;
-      finalLikedState = true;
-    }
-
-    localStorage.setItem(this.LIKED_COMMENTS_STORAGE_KEY, JSON.stringify(likedList));
-    localStorage.setItem(this.COMMENTS_STORAGE_KEY, JSON.stringify(allComments));
-    return { liked: finalLikedState, likes: comment.likes };
-  },
-
-  /**
-   * Get current logged-in user or null if guest
-   */
   getUser() {
     try {
       const u = localStorage.getItem(this.USER_STORAGE_KEY);
@@ -73,40 +35,26 @@ const AppState = {
     }
   },
 
-  /**
-   * Set logged-in user
-   */
   setUser(userData) {
     if (!userData) { this.logout(); return; }
     const { password, ...safeUser } = userData;
     localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(safeUser));
   },
-  /**
-   * Log out user
-   */
+
   logout() {
     localStorage.removeItem(this.USER_STORAGE_KEY);
   },
 
-  /**
-   * Check if user is Admin
-   */
   isAdmin() {
     const user = this.getUser();
-    return !!(user && user.role === 'admin'); // FIX
+    return !!(user && user.role === 'admin');
   },
 
-  /**
-   * Check if user is Member
-   */
   isMember() {
     const user = this.getUser();
     return user !== null;
   },
 
-  /**
-   * Get user favorites
-   */
   getFavorites() {
     try {
       const favs = localStorage.getItem(this.FAVORITES_STORAGE_KEY);
@@ -116,9 +64,6 @@ const AppState = {
     }
   },
 
-  /**
-   * Toggle favorite
-   */
   toggleFavorite(bookId) {
     if (!this.isMember()) {
       return { success: false, message: 'กรุณาเข้าสู่ระบบก่อนกดถูกใจหนังสือ' };
@@ -145,13 +90,9 @@ const AppState = {
     return favs.includes(bookId);
   },
 
-  /**
-   * Add to reading history
-   */
   addToHistory(book, status = 'read') {
     try {
       let history = this.getHistory();
-      // Remove previous entry of the same book to avoid duplicate clutter
       history = history.filter(h => (h.book_id || h.id) !== (book.book_id || book.id));
       history.unshift({
         book_id: book.book_id || book.id,
@@ -161,9 +102,8 @@ const AppState = {
         call_number: book.call_number,
         genre: book.genre,
         timestamp: new Date().toISOString(),
-        status: status // 'read' or 'skipped'
+        status: status
       });
-      // Keep up to 100 history items
       if (history.length > 100) history.pop();
       localStorage.setItem(this.HISTORY_STORAGE_KEY, JSON.stringify(history));
     } catch (e) {
@@ -180,127 +120,16 @@ const AppState = {
     }
   },
 
-  /**
-   * Comments for books (Pre-populated with comments from ระบบอ่านหนังสือ.pdf)
-   */
-  getComments(bookId) {
-    try {
-      const raw = localStorage.getItem(this.COMMENTS_STORAGE_KEY);
-      const allComments = raw ? JSON.parse(raw) : this.getDefaultComments();
-      return allComments[bookId] || (bookId === 'bk001' ? allComments['bk001'] : []);
-    } catch {
-      return [];
-    }
-  },
+  // ====================================================================
+  // Firebase Usage Statistics (นับเฉพาะหน้าหลัก / QR Scan)
+  // ====================================================================
 
-  getDefaultComments() {
-    // Default comments matching PDF screenshot
-    const defaultData = {
-      'bk001': [
-        {
-          id: 'c1',
-          author: 'นายสวัสดี วันจันทร์',
-          text: 'สนุกมากครับ แต่จบง่ายไปหน่อย ภาษาสวย บรรยายไม่เวิ่นเว้อดีครับ ใครชอบอ่านสืบสวนย่อยง่ายแนะนำครับ',
-          likes: 10,
-          timestamp: '2 วันที่แล้ว',
-          replies: [
-            {
-              id: 'c1_r1',
-              author: 'นางสาวสมร วันอังคาร',
-              text: 'เห็นด้วยค่ะ ตอนต้นปูมาดี แต่จบไวไปหน่อย',
-              timestamp: '1 วันที่แล้ว'
-            }
-          ]
-        }
-      ]
-    };
-    localStorage.setItem(this.COMMENTS_STORAGE_KEY, JSON.stringify(defaultData));
-    return defaultData;
-  },
-
-  addComment(bookId, text, authorName = null) {
-    const raw = localStorage.getItem(this.COMMENTS_STORAGE_KEY);
-    const allComments = raw ? JSON.parse(raw) : this.getDefaultComments();
-
-    if (!allComments[bookId]) {
-      allComments[bookId] = [];
-    }
-
-    const user = this.getUser();
-    const finalAuthor = authorName || (user ? user.name : 'บุคคลทั่วไป');
-
-    const newComment = {
-      id: 'c_' + Date.now(),
-      author: finalAuthor,
-      text: text.trim(),
-      likes: 0,
-      timestamp: 'เมื่อสักครู่',
-      replies: []
-    };
-
-    allComments[bookId].unshift(newComment);
-    localStorage.setItem(this.COMMENTS_STORAGE_KEY, JSON.stringify(allComments));
-    return newComment;
-  },
-
-  addReply(bookId, commentId, text, authorName = null) {
-    const raw = localStorage.getItem(this.COMMENTS_STORAGE_KEY);
-    const allComments = raw ? JSON.parse(raw) : this.getDefaultComments();
-
-    if (!allComments[bookId]) return null;
-
-    const comment = allComments[bookId].find(c => c.id === commentId);
-    if (!comment) return null;
-
-    const user = this.getUser();
-    const finalAuthor = authorName || (user ? user.name : 'บุคคลทั่วไป');
-
-    const reply = {
-      id: 'r_' + Date.now(),
-      author: finalAuthor,
-      text: text.trim(),
-      timestamp: 'เมื่อสักครู่'
-    };
-
-    if (!comment.replies) comment.replies = [];
-    comment.replies.push(reply);
-
-    localStorage.setItem(this.COMMENTS_STORAGE_KEY, JSON.stringify(allComments));
-    return reply;
-  },
-
-  likeComment(bookId, commentId) {
-    const raw = localStorage.getItem(this.COMMENTS_STORAGE_KEY);
-    const allComments = raw ? JSON.parse(raw) : this.getDefaultComments();
-
-    if (!allComments[bookId]) return 0;
-    const comment = allComments[bookId].find(c => c.id === commentId);
-    if (!comment) return 0;
-
-    comment.likes = (comment.likes || 0) + 1;
-    localStorage.setItem(this.COMMENTS_STORAGE_KEY, JSON.stringify(allComments));
-    return comment.likes;
-  },
-
-  /**
-   * Usage Statistics Tracking (Based on real user interactions)
-   * - Real website visits & timestamps
-   * - Real hourly visit time distribution
-   * - Real OPAC click count
-   * - Real user satisfaction ratings & feedback reviews
-   */
-  /**
-   * ตรวจสอบว่าเป็นหน้าหลัก (index.html หรือ root URL จากการสแกน QR) หรือไม่
-   */
   isHomePage() {
     const path = window.location.pathname || '';
     const page = path.split('/').pop().toLowerCase();
     return page === '' || page === 'index.html';
   },
 
-  /**
-   * สร้างรหัสอ้างอิงเฉพาะเครื่องสำหรับผู้เยี่ยมชมที่ไม่ได้ล็อกอิน (Guest)
-   */
   getGuestId() {
     const key = 'quickpick_guest_id';
     let guestId = localStorage.getItem(key);
@@ -330,9 +159,6 @@ const AppState = {
 
   _visitRecorded: false,
 
-  /**
-   * บันทึกการเข้าชมหน้าหลักลง Firebase Firestore (นับเฉพาะ index.html / QR Scan)
-   */
   async recordVisit(fbUser = null) {
     if (!this.isHomePage() || this._visitRecorded) return;
     this._visitRecorded = true;
@@ -365,7 +191,6 @@ const AppState = {
           displayName = localUser.name || localUser.username || 'สมาชิก';
           email = localUser.email || (fbUser ? fbUser.email || '' : '');
         } else {
-          // ดึงข้อมูลโปรไฟล์ล่าสุดจาก Firestore หาก localStorage ยังไม่อัปเดต
           try {
             const snap = await firebaseDb.collection('users').doc(activeUid).get();
             const p = snap.exists ? snap.data() : {};
@@ -399,9 +224,6 @@ const AppState = {
     }
   },
 
-  /**
-   * บันทึกการคลิกไปยังหน้า Web OPAC ลง Firebase Firestore
-   */
   async recordOpacClick(bookTitle = '') {
     if (typeof firebaseDb === 'undefined' || !firebaseDb) return;
 
@@ -422,9 +244,9 @@ const AppState = {
   },
 
   /**
-   * บันทึกคะแนนความพึงพอใจและข้อเสนอแนะจริงลง Firebase Firestore
+   * บันทึกข้อเสนอแนะและความพึงพอใจในการให้บริการระบบ (ไม่ปนกับคะแนนรีวิวหนังสือ)
    */
-  async addRating(score, feedbackText = '', meta = {}) {
+  async addRating(score, feedbackText = '') {
     if (typeof firebaseDb === 'undefined' || !firebaseDb) {
       throw new Error('FIRESTORE_UNAVAILABLE');
     }
@@ -436,9 +258,7 @@ const AppState = {
     const payload = {
       score: numericScore,
       text: (feedbackText || '').trim(),
-      type: meta.type || 'service', // 'service' | 'book'
-      bookId: meta.bookId || null,
-      bookTitle: meta.bookTitle || null,
+      type: 'service',
       uid: user ? user.uid : null,
       username: user ? (user.username || null) : null,
       author: user ? (user.name || user.username) : 'ผู้ใช้ทั่วไป',
@@ -451,9 +271,6 @@ const AppState = {
     return payload;
   },
 
-  /**
-   * ดึงข้อมูลสถิติภาพรวมจาก Firebase Firestore (ใช้ร่วมกันใน admin.html และ admin-stats.html)
-   */
   async fetchFirebaseStats() {
     if (typeof firebaseDb === 'undefined' || !firebaseDb) {
       throw new Error('FIRESTORE_UNAVAILABLE');
@@ -467,7 +284,10 @@ const AppState = {
 
     const visits = visitsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const opacClicks = opacSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const feedbacks = feedbacksSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // นับเฉพาะความพึงพอใจบริการ (แยกคะแนนรีวิวหนังสือออก)
+    const feedbacks = feedbacksSnap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(f => f.type !== 'book');
 
     const totalScore = feedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
     const avgRating = feedbacks.length > 0 ? (totalScore / feedbacks.length) : 0;
@@ -480,6 +300,147 @@ const AppState = {
       opacCount: opacClicks.length,
       ratingCount: feedbacks.length,
       avgRating
+    };
+  },
+
+  // ====================================================================
+  // Firebase Comments (ความคิดเห็น, ตอบกลับ, ถูกใจ)
+  // ====================================================================
+
+  async getCommentsFromFirebase(bookId) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb || !bookId) return [];
+    const snap = await firebaseDb
+      .collection('comments')
+      .where('bookId', '==', String(bookId))
+      .get();
+
+    const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    list.sort((a, b) => {
+      const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAtIso || 0).getTime();
+      const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAtIso || 0).getTime();
+      return tb - ta;
+    });
+    return list;
+  },
+
+  async addCommentToFirebase(bookId, text) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
+    const fbUser = typeof firebaseAuth !== 'undefined' && firebaseAuth ? firebaseAuth.currentUser : null;
+    if (!fbUser) throw new Error('AUTH_REQUIRED');
+
+    const localUser = this.getUser();
+    const authorName = (localUser && (localUser.name || localUser.username)) || fbUser.displayName || 'สมาชิก';
+
+    const payload = {
+      bookId: String(bookId),
+      userId: fbUser.uid,
+      author: authorName,
+      avatar: (localUser && localUser.avatar) || fbUser.photoURL || null,
+      text: text.trim(),
+      likes: 0,
+      likedBy: [],
+      replies: [],
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAtIso: new Date().toISOString()
+    };
+
+    const docRef = await firebaseDb.collection('comments').add(payload);
+    return { id: docRef.id, ...payload };
+  },
+
+  async addReplyToFirebase(commentId, text) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
+    const fbUser = typeof firebaseAuth !== 'undefined' && firebaseAuth ? firebaseAuth.currentUser : null;
+    if (!fbUser) throw new Error('AUTH_REQUIRED');
+
+    const localUser = this.getUser();
+    const authorName = (localUser && (localUser.name || localUser.username)) || fbUser.displayName || 'สมาชิก';
+
+    const reply = {
+      id: 'r_' + Date.now(),
+      userId: fbUser.uid,
+      author: authorName,
+      text: text.trim(),
+      createdAtIso: new Date().toISOString()
+    };
+
+    await firebaseDb.collection('comments').doc(commentId).update({
+      replies: firebase.firestore.FieldValue.arrayUnion(reply)
+    });
+    return reply;
+  },
+
+  async toggleCommentLikeFirebase(commentId) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
+    const fbUser = typeof firebaseAuth !== 'undefined' && firebaseAuth ? firebaseAuth.currentUser : null;
+    if (!fbUser) throw new Error('AUTH_REQUIRED');
+
+    const ref = firebaseDb.collection('comments').doc(commentId);
+    const snap = await ref.get();
+    if (!snap.exists) return { liked: false, likes: 0 };
+
+    const data = snap.data();
+    const likedBy = Array.isArray(data.likedBy) ? data.likedBy : [];
+    const alreadyLiked = likedBy.includes(fbUser.uid);
+
+    if (alreadyLiked) {
+      const nextCount = Math.max(0, likedBy.length - 1);
+      await ref.update({
+        likedBy: firebase.firestore.FieldValue.arrayRemove(fbUser.uid),
+        likes: nextCount
+      });
+      return { liked: false, likes: nextCount };
+    } else {
+      const nextCount = likedBy.length + 1;
+      await ref.update({
+        likedBy: firebase.firestore.FieldValue.arrayUnion(fbUser.uid),
+        likes: nextCount
+      });
+      return { liked: true, likes: nextCount };
+    }
+  },
+
+  // ====================================================================
+  // Firebase Book Ratings (คะแนนรีวิวหนังสือแต่ละเล่ม - แยกจาก feedbacks)
+  // ====================================================================
+
+  async addBookRatingToFirebase(bookId, bookTitle, score) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
+    const numericScore = Math.min(5, Math.max(1, parseInt(score, 10) || 5));
+    const now = new Date();
+    const user = this.getUser();
+
+    await firebaseDb.collection('book_ratings').add({
+      bookId: String(bookId),
+      bookTitle: bookTitle || 'นวนิยาย',
+      score: numericScore,
+      uid: user ? user.uid : null,
+      username: user ? (user.username || null) : null,
+      author: user ? (user.name || user.username) : 'ผู้ใช้ทั่วไป',
+      monthKey: this.getMonthKey(now),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAtIso: now.toISOString()
+    });
+  },
+
+  async getBookRatingSummary(bookId) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb || !bookId) {
+      return { average: 0, count: 0 };
+    }
+    const snap = await firebaseDb
+      .collection('book_ratings')
+      .where('bookId', '==', String(bookId))
+      .get();
+
+    if (snap.empty) return { average: 0, count: 0 };
+
+    let total = 0;
+    snap.docs.forEach(doc => {
+      total += Number(doc.data().score) || 0;
+    });
+    return {
+      average: total / snap.size,
+      count: snap.size
     };
   }
 };

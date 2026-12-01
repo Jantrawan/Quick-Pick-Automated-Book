@@ -86,7 +86,7 @@
         </div>
         <div class="stat-info">
           <div class="stat-value" id="statAvgRatingVal">-</div>
-          <div class="stat-label" id="statRatingCountLabel">คะแนนความพึงพอใจเฉลี่ย</div>
+          <div class="stat-label" id="statRatingCountLabel">ความพึงพอใจการให้บริการ</div>
         </div>
       </div>
 
@@ -101,7 +101,7 @@
       </div>
     </div>
 
-    <!-- Peak Times Hourly Chart (Based on Real Home Visits - ไม่มีปุ่มจำลอง) -->
+    <!-- Peak Times Hourly Chart (Based on Real Home Visits) -->
     <div class="chart-box">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
@@ -122,22 +122,22 @@
       </div>
     </div>
 
-    <!-- Real User Feedback & Reviews Overview + Table -->
+    <!-- 1. Real User Service Feedback & Satisfaction Section -->
     <div class="admin-table-container">
       <div class="table-toolbar">
         <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
           <i class="fi fi-rr-comment-heart" style="color: #eab308;"></i>
-          <span>ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้</span>
+          <span>ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้ (การให้บริการระบบ)</span>
         </div>
         <span style="font-size: 0.88rem; color: var(--color-text-sub);" id="reviewsSummaryBadge">
           กำลังโหลด...
         </span>
       </div>
 
-      <!-- Rating Overview Summary -->
+      <!-- Service Rating Overview Summary -->
       <div class="rating-overview-box" id="ratingOverviewBox">
         <div class="rating-overview-score">
-          <div class="rating-big-number" id="overviewAvgNumber">0.0</div>
+          <div class="rating-big-number" id="overviewAvgNumber">0.00</div>
           <div class="rating-big-stars" id="overviewAvgStars">★★★★★</div>
           <div style="font-size: 0.85rem; color: var(--color-text-sub);" id="overviewTotalReviews">จาก 0 รีวิว</div>
         </div>
@@ -150,11 +150,10 @@
         <table class="admin-data-table">
           <thead>
             <tr>
-              <th style="width: 130px;">คะแนนดาว</th>
-              <th style="width: 120px;">ประเภท</th>
+              <th style="width: 140px;">คะแนนดาว</th>
               <th>ข้อความข้อเสนอแนะ</th>
-              <th style="width: 170px;">ผู้ประเมิน</th>
-              <th style="width: 170px;">วัน-เวลาที่ส่ง</th>
+              <th style="width: 180px;">ผู้ประเมิน</th>
+              <th style="width: 180px;">วัน-เวลาที่ส่ง</th>
             </tr>
           </thead>
           <tbody id="reviewsTbody">
@@ -164,7 +163,38 @@
       </div>
     </div>
 
-    <!-- Recent Visit Activity Log Table (Grouped by Account + Pagination 20/page) -->
+    <!-- 2. Book Ratings Summary Section (แยกออกมาด้านล่างข้อเสนอแนะ) -->
+    <div class="admin-table-container">
+      <div class="table-toolbar">
+        <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <i class="fi fi-sr-star" style="color: #f59e0b;"></i>
+          <span>คะแนนรีวิวหนังสือแต่ละเรื่อง (Book Ratings)</span>
+        </div>
+        <span style="font-size: 0.88rem; color: var(--color-text-sub);" id="bookRatingsSummaryBadge">
+          กำลังโหลด...
+        </span>
+      </div>
+
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th style="width: 65px;">อันดับ</th>
+              <th>ชื่อหนังสือนวนิยาย</th>
+              <th style="width: 150px;">ระดับดาวเฉลี่ย</th>
+              <th style="width: 140px;">คะแนนเฉลี่ย</th>
+              <th style="width: 140px;">จำนวนผู้ให้ดาว</th>
+              <th style="width: 180px;">ให้ดาวล่าสุดเมื่อ</th>
+            </tr>
+          </thead>
+          <tbody id="bookRatingsTbody">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 3. Recent Visit Activity Log Table (Grouped by Account + Pagination 20/page) -->
     <div class="admin-table-container">
       <div class="table-toolbar">
         <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
@@ -222,12 +252,13 @@
 
     let rawVisits = [];
     let rawOpacClicks = [];
-    let rawFeedbacks = [];
+    let rawServiceFeedbacks = [];
+    let rawBookRatings = [];
     let groupedAccountLogs = [];
+    let groupedBookRatings = [];
     let unsubscribes = [];
 
     document.addEventListener('DOMContentLoaded', () => {
-      // ตั้งค่าเดือนเริ่มต้นของตัวเลือก CSV เป็นเดือนปัจจุบัน
       const monthInput = document.getElementById('csvExportMonth');
       if (monthInput) {
         const now = new Date();
@@ -319,20 +350,35 @@
           console.error('opac_clicks listener error:', err);
         });
 
-      // 3. Real-time Feedbacks & Ratings
+      // 3. Real-time Service Feedbacks & Satisfaction (เฉพาะความพึงพอใจบริการ ไม่รวมรีวิวหนังสือ)
       const unsubFeedbacks = firebaseDb.collection('feedbacks')
         .orderBy('createdAt', 'desc')
         .onSnapshot((snap) => {
-          rawFeedbacks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          rawServiceFeedbacks = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(f => f.type !== 'book');
+
           updateMetricsCards();
-          renderRatingOverview(rawFeedbacks);
-          renderReviewsTable(rawFeedbacks);
+          renderRatingOverview(rawServiceFeedbacks);
+          renderReviewsTable(rawServiceFeedbacks);
         }, (err) => {
           console.error('feedbacks listener error:', err);
-          showToast('โหลดข้อมูลรีวิวไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+          showToast('โหลดข้อมูลข้อเสนอแนะไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
         });
 
-      unsubscribes.push(unsubVisits, unsubOpac, unsubFeedbacks);
+      // 4. Real-time Book Ratings (คะแนนรีวิวหนังสือแต่ละเรื่อง แยกออกมาต่างหาก)
+      const unsubBookRatings = firebaseDb.collection('book_ratings')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot((snap) => {
+          rawBookRatings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          groupedBookRatings = groupRatingsByBook(rawBookRatings);
+          renderBookRatingsTable(groupedBookRatings, rawBookRatings);
+        }, (err) => {
+          console.error('book_ratings listener error:', err);
+          showToast('โหลดคะแนนรีวิวหนังสือไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+        });
+
+      unsubscribes.push(unsubVisits, unsubOpac, unsubFeedbacks, unsubBookRatings);
     }
 
     function updateAllStatsUI() {
@@ -355,14 +401,14 @@
       document.getElementById('statOpacVal').textContent = opacClicks.toLocaleString();
       document.getElementById('statConversionVal').textContent = `${conversion}%`;
 
-      if (rawFeedbacks.length > 0) {
-        const total = rawFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
-        const avg = (total / rawFeedbacks.length).toFixed(2);
+      if (rawServiceFeedbacks.length > 0) {
+        const total = rawServiceFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
+        const avg = (total / rawServiceFeedbacks.length).toFixed(2);
         document.getElementById('statAvgRatingVal').textContent = `${avg} / 5.0`;
-        document.getElementById('statRatingCountLabel').textContent = `จากผลประเมินจริง ${rawFeedbacks.length.toLocaleString()} รีวิว`;
+        document.getElementById('statRatingCountLabel').textContent = `ความพึงพอใจบริการ (${rawServiceFeedbacks.length.toLocaleString()} รีวิว)`;
       } else {
         document.getElementById('statAvgRatingVal').textContent = 'ยังไม่มีรีวิว';
-        document.getElementById('statRatingCountLabel').textContent = 'รอผู้ใช้ส่งประเมิน';
+        document.getElementById('statRatingCountLabel').textContent = 'ความพึงพอใจการให้บริการ';
       }
     }
 
@@ -401,9 +447,8 @@
       document.getElementById('overviewAvgNumber').textContent = total > 0 ? avg.toFixed(2) : '0.00';
       document.getElementById('overviewTotalReviews').textContent = `จากทั้งหมด ${total.toLocaleString()} รีวิว`;
       document.getElementById('reviewsSummaryBadge').textContent =
-        total > 0 ? `คะแนนเฉลี่ย ${avg.toFixed(2)} / 5.00 (${total} รีวิว)` : 'ยังไม่มีรีวิว';
+        total > 0 ? `คะแนนเฉลี่ยบริการ ${avg.toFixed(2)} / 5.00 (${total} รีวิว)` : 'ยังไม่มีรีวิว';
 
-      // ดาวเฉลี่ย
       const rounded = Math.round(avg);
       let starsHtml = '';
       for (let i = 1; i <= 5; i++) {
@@ -411,7 +456,6 @@
       }
       document.getElementById('overviewAvgStars').innerHTML = starsHtml;
 
-      // แจกแจงจำนวนแต่ละดาว (5 -> 1)
       const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
       feedbacks.forEach(f => {
         const s = Math.min(5, Math.max(1, Math.round(Number(f.score) || 0)));
@@ -438,8 +482,8 @@
       const tbody = document.getElementById('reviewsTbody');
       if (feedbacks.length === 0) {
         tbody.innerHTML = `
-          <tr><td colspan="5" style="text-align: center; padding: 36px; color: var(--color-text-sub);">
-            ยังไม่มีข้อเสนอแนะจากผู้ใช้ (จะแสดงอัตโนมัติเมื่อผู้ใช้ให้คะแนนบริการหรือคะแนนหนังสือ)
+          <tr><td colspan="4" style="text-align: center; padding: 36px; color: var(--color-text-sub);">
+            ยังไม่มีข้อเสนอแนะจากผู้ใช้ (จะแสดงเมื่อผู้ใช้กด "ให้คะแนนบริการของเรา")
           </td></tr>
         `;
         return;
@@ -451,9 +495,6 @@
         for (let i = 1; i <= 5; i++) {
           stars += `<span style="color: ${i <= score ? '#eab308' : '#d1c8d6'}; font-size: 1.1rem;">★</span>`;
         }
-        const typeLabel = f.type === 'book'
-          ? '<span class="account-badge member">คะแนนหนังสือ</span>'
-          : '<span class="account-badge admin">ความพึงพอใจระบบ</span>';
 
         const textDisplay = f.text
           ? escapeHtml(f.text)
@@ -462,7 +503,6 @@
         return `
           <tr>
             <td><div>${stars}</div></td>
-            <td>${typeLabel}</td>
             <td style="font-size: 0.94rem; font-weight: 500;">${textDisplay}</td>
             <td><span style="font-weight: 600;">${escapeHtml(f.author || 'ผู้ใช้ทั่วไป')}</span></td>
             <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatDateTime(getDocDate(f))}</td>
@@ -472,8 +512,92 @@
     }
 
     /**
-     * รวมประวัติการเข้าชมหน้าหลักตาม Account (1 บัญชี = 1 แถว)
+     * จัดกลุ่มคะแนนรีวิวหนังสือรายเล่ม
      */
+    function groupRatingsByBook(ratings) {
+      const map = new Map();
+
+      ratings.forEach(r => {
+        const key = String(r.bookId || r.bookTitle || 'unknown');
+        const score = Number(r.score) || 0;
+        const ratedDate = getDocDate(r);
+
+        if (!map.has(key)) {
+          map.set(key, {
+            bookId: r.bookId || '-',
+            bookTitle: r.bookTitle || `หนังสือรหัส ${r.bookId || '-'}`,
+            totalScore: score,
+            count: 1,
+            lastRatedDate: ratedDate
+          });
+        } else {
+          const entry = map.get(key);
+          entry.totalScore += score;
+          entry.count += 1;
+          if (ratedDate > entry.lastRatedDate) {
+            entry.lastRatedDate = ratedDate;
+          }
+          if (r.bookTitle && entry.bookTitle.startsWith('หนังสือรหัส')) {
+            entry.bookTitle = r.bookTitle;
+          }
+        }
+      });
+
+      return Array.from(map.values())
+        .map(item => ({
+          ...item,
+          average: item.count > 0 ? (item.totalScore / item.count) : 0
+        }))
+        .sort((a, b) => b.average - a.average || b.count - a.count);
+    }
+
+    function renderBookRatingsTable(bookSummaries, allRatings) {
+      const tbody = document.getElementById('bookRatingsTbody');
+      const badge = document.getElementById('bookRatingsSummaryBadge');
+
+      const totalVotes = allRatings.length;
+      const overallAvg = totalVotes > 0
+        ? (allRatings.reduce((s, r) => s + (Number(r.score) || 0), 0) / totalVotes).toFixed(2)
+        : '0.00';
+
+      if (badge) {
+        badge.textContent = totalVotes > 0
+          ? `เฉลี่ยรวมทุกเล่ม ${overallAvg} / 5.00 (จาก ${totalVotes.toLocaleString()} ครั้ง ใน ${bookSummaries.length} เรื่อง)`
+          : 'ยังไม่มีการให้คะแนนหนังสือ';
+      }
+
+      if (bookSummaries.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="6" style="text-align: center; padding: 36px; color: var(--color-text-sub);">
+            ยังไม่มีคะแนนรีวิวหนังสือ (จะแสดงอัตโนมัติเมื่อผู้ใช้กดบันทึกคะแนนดาวในหน้าอ่านหนังสือ)
+          </td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = bookSummaries.map((b, idx) => {
+        const rounded = Math.round(b.average);
+        let stars = '';
+        for (let i = 1; i <= 5; i++) {
+          stars += `<span style="color: ${i <= rounded ? '#eab308' : '#d1c8d6'}; font-size: 1.05rem;">★</span>`;
+        }
+
+        return `
+          <tr>
+            <td style="font-weight: 700; color: var(--color-purple-dark);">#${idx + 1}</td>
+            <td>
+              <div style="font-weight: 600;">${escapeHtml(b.bookTitle)}</div>
+              <div style="font-size: 0.78rem; color: var(--color-text-sub);">รหัส: ${escapeHtml(b.bookId)}</div>
+            </td>
+            <td><div>${stars}</div></td>
+            <td><strong>${b.average.toFixed(2)}</strong> / 5.00</td>
+            <td>${b.count.toLocaleString()} ครั้ง</td>
+            <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatDateTime(b.lastRatedDate)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function groupVisitsByAccount(visits) {
       const map = new Map();
 
@@ -506,9 +630,6 @@
       return Array.from(map.values()).sort((a, b) => b.lastVisitDate - a.lastVisitDate);
     }
 
-    /**
-     * แสดงตาราง Real-time Logs ตาม Account หน้าละ 20 รายการ + ปุ่มเปลี่ยนหน้า
-     */
     function renderAccountLogsTable() {
       const tbody = document.getElementById('logsTbody');
       const totalBadge = document.getElementById('totalAccountsBadge');
@@ -557,7 +678,6 @@
         `;
       }).join('');
 
-      // แสดงข้อมูลหน้า และสร้างปุ่มเปลี่ยนหน้าเมื่อมีมากกว่า 20 รายการ (มากกว่า 1 หน้า)
       pagBar.style.display = 'flex';
       pagInfo.textContent = `แสดง ${startIdx + 1}–${endIdx} จากทั้งหมด ${totalItems.toLocaleString()} บัญชี (หน้า ${currentLogsPage} จาก ${totalPages} หน้า)`;
 
@@ -614,7 +734,7 @@
     }
 
     /**
-     * ส่งออกรายงานสถิติรายเดือนเป็นไฟล์ CSV (UTF-8 BOM รองรับภาษาไทยใน Excel)
+     * ส่งออกรายงานสถิติรายเดือนเป็นไฟล์ CSV (แยกข้อเสนอแนะบริการ กับ คะแนนรีวิวหนังสือ)
      */
     function exportMonthlyCsv() {
       const monthInput = document.getElementById('csvExportMonth');
@@ -626,11 +746,17 @@
 
       const monthVisits = rawVisits.filter(v => (v.monthKey || AppState.getMonthKey(getDocDate(v))) === selectedMonth);
       const monthOpac = rawOpacClicks.filter(o => (o.monthKey || AppState.getMonthKey(getDocDate(o))) === selectedMonth);
-      const monthFeedbacks = rawFeedbacks.filter(f => (f.monthKey || AppState.getMonthKey(getDocDate(f))) === selectedMonth);
+      const monthFeedbacks = rawServiceFeedbacks.filter(f => (f.monthKey || AppState.getMonthKey(getDocDate(f))) === selectedMonth);
+      const monthBookRatings = rawBookRatings.filter(r => (r.monthKey || AppState.getMonthKey(getDocDate(r))) === selectedMonth);
+      const monthBookSummaries = groupRatingsByBook(monthBookRatings);
       const monthAccounts = groupVisitsByAccount(monthVisits);
 
-      const totalScore = monthFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
-      const avgScore = monthFeedbacks.length > 0 ? (totalScore / monthFeedbacks.length).toFixed(2) : '0.00';
+      const serviceAvg = monthFeedbacks.length > 0
+        ? (monthFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0) / monthFeedbacks.length).toFixed(2)
+        : '0.00';
+      const bookAvg = monthBookRatings.length > 0
+        ? (monthBookRatings.reduce((sum, r) => sum + (Number(r.score) || 0), 0) / monthBookRatings.length).toFixed(2)
+        : '0.00';
       const conversion = monthVisits.length > 0 ? ((monthOpac.length / monthVisits.length) * 100).toFixed(1) : '0.0';
 
       const rows = [];
@@ -644,8 +770,10 @@
       rows.push(['จำนวนบัญชีผู้เข้าชมที่ไม่ซ้ำ (บัญชี)', monthAccounts.length]);
       rows.push(['ยอดคลิกไปยังหน้า Web OPAC (ครั้ง)', monthOpac.length]);
       rows.push(['อัตราสนใจยืม OPAC / Visit (%)', `${conversion}%`]);
-      rows.push(['จำนวนรีวิวความพึงพอใจ (รายการ)', monthFeedbacks.length]);
-      rows.push(['คะแนนความพึงพอใจเฉลี่ย (เต็ม 5)', avgScore]);
+      rows.push(['จำนวนข้อเสนอแนะการให้บริการ (รายการ)', monthFeedbacks.length]);
+      rows.push(['คะแนนความพึงพอใจการให้บริการเฉลี่ย (เต็ม 5)', serviceAvg]);
+      rows.push(['จำนวนการให้คะแนนรีวิวหนังสือ (ครั้ง)', monthBookRatings.length]);
+      rows.push(['คะแนนรีวิวหนังสือเฉลี่ยรวม (เต็ม 5)', bookAvg]);
       rows.push([]);
 
       // ส่วนที่ 2: ช่วงเวลาที่เข้าชม (Peak Hours)
@@ -660,13 +788,12 @@
       slots.forEach(s => rows.push([s, slotMap[s]]));
       rows.push([]);
 
-      // ส่วนที่ 3: ข้อเสนอแนะและความพึงพอใจ
-      rows.push(['ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้']);
-      rows.push(['วัน-เวลาที่ส่ง', 'ประเภท', 'คะแนนดาว', 'ผู้ประเมิน', 'ข้อความข้อเสนอแนะ']);
+      // ส่วนที่ 3: ข้อเสนอแนะและความพึงพอใจการให้บริการ
+      rows.push(['ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้ (การให้บริการระบบ)']);
+      rows.push(['วัน-เวลาที่ส่ง', 'คะแนนดาว', 'ผู้ประเมิน', 'ข้อความข้อเสนอแนะ']);
       monthFeedbacks.forEach(f => {
         rows.push([
           formatDateTime(getDocDate(f)),
-          f.type === 'book' ? 'คะแนนหนังสือ' : 'ความพึงพอใจระบบ',
           f.score || 0,
           f.author || 'ผู้ใช้ทั่วไป',
           f.text || ''
@@ -674,7 +801,22 @@
       });
       rows.push([]);
 
-      // ส่วนที่ 4: ประวัติการเข้าชมตามบัญชีผู้ใช้
+      // ส่วนที่ 4: คะแนนรีวิวหนังสือแต่ละเรื่อง
+      rows.push(['คะแนนรีวิวหนังสือแต่ละเรื่อง (Book Ratings)']);
+      rows.push(['อันดับ', 'รหัสหนังสือ', 'ชื่อหนังสือนวนิยาย', 'คะแนนเฉลี่ย (เต็ม 5)', 'จำนวนผู้ให้ดาว (ครั้ง)', 'ให้ดาวล่าสุดเมื่อ']);
+      monthBookSummaries.forEach((b, idx) => {
+        rows.push([
+          idx + 1,
+          b.bookId,
+          b.bookTitle,
+          b.average.toFixed(2),
+          b.count,
+          formatDateTime(b.lastRatedDate)
+        ]);
+      });
+      rows.push([]);
+
+      // ส่วนที่ 5: ประวัติการเข้าชมตามบัญชีผู้ใช้
       rows.push(['ประวัติการเข้าชมตามบัญชีผู้ใช้ (Account Logs)']);
       rows.push(['บัญชีผู้ใช้', 'Username', 'อีเมล', 'ประเภทบัญชี', 'จำนวนครั้งที่เข้าชมหน้าหลัก', 'ช่องทางล่าสุด', 'เข้าชมล่าสุดเมื่อ']);
       monthAccounts.forEach(a => {
@@ -704,7 +846,7 @@
     }
 
     async function clearStatsData() {
-      if (!confirm('คุณต้องการล้างประวัติการเข้าชมและยอดคลิก OPAC ทั้งหมดใน Firebase ใช่หรือไม่? (ไม่ลบรีวิวความพึงพอใจ)')) return;
+      if (!confirm('คุณต้องการล้างประวัติการเข้าชมและยอดคลิก OPAC ทั้งหมดใน Firebase ใช่หรือไม่? (ไม่ลบข้อเสนอแนะและคะแนนรีวิวหนังสือ)')) return;
 
       showToast('กำลังล้างข้อมูลสถิติใน Firebase...', 'info');
       try {

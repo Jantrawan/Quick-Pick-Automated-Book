@@ -36,7 +36,6 @@ function initTheme() {
       const nextTheme = e.target.checked ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', nextTheme);
       localStorage.setItem('quickpick_theme', nextTheme);
-      // Sync other toggles on the page
       themeToggles.forEach(t => t.checked = (nextTheme === 'dark'));
     });
   });
@@ -55,13 +54,11 @@ function renderNavbar() {
   let userActionHtml = '';
 
   if (user) {
-    const isAdmin = user.role === 'admin'; // FIX
-    // Avatar image or icon
+    const isAdmin = user.role === 'admin';
     const avatarHtml = user.avatar
       ? `<img src="${user.avatar}" alt="${user.name || user.username}" class="nav-avatar-img">`
       : `<i class="fi fi-rr-user"></i>`;
 
-    // Menu items differ for Admin vs Member (Requirement 1: Admin removes Favorites & History)
     let menuItemsHtml = '';
 
     if (isAdmin) {
@@ -127,7 +124,6 @@ function renderNavbar() {
       </div>
     `;
   } else {
-    // Guest: Shows "เข้าสู่ระบบ" button (matching PDF screenshot)
     userActionHtml = `
       <a href="login.html" class="nav-btn-login">
         <i class="fi fi-rr-sign-in-alt"></i> เข้าสู่ระบบ
@@ -140,7 +136,6 @@ function renderNavbar() {
       <img src="assets/logo.png" alt="Quick-Pick Automated Book Logo" class="nav-logo-img">
     </a>
     <div class="nav-actions">
-      <!-- Dark/Light Theme Switch Toggle (Matching PDF) -->
       <label class="theme-switch" title="สลับโหมดมืด / ปกติ">
         <input type="checkbox" class="theme-toggle-input" ${isDark ? 'checked' : ''}>
         <span class="theme-slider"></span>
@@ -149,7 +144,6 @@ function renderNavbar() {
     </div>
   `;
 
-  // Attach toggle listener to newly created theme switch
   const toggle = navContainer.querySelector('.theme-toggle-input');
   if (toggle) {
     toggle.addEventListener('change', (e) => {
@@ -159,7 +153,6 @@ function renderNavbar() {
     });
   }
 
-  // User menu toggle
   const userMenuBtn = document.getElementById('userMenuBtn');
   const userDropdown = document.getElementById('userDropdown');
   if (userMenuBtn && userDropdown) {
@@ -177,7 +170,7 @@ function renderNavbar() {
 }
 
 /**
- * Footer Rendering strictly matching ระบบอ่านหนังสือ.pdf
+ * Footer Rendering
  */
 function renderFooter() {
   const footerContainer = document.getElementById('mainFooter');
@@ -185,7 +178,6 @@ function renderFooter() {
 
   footerContainer.innerHTML = `
     <div class="footer-container">
-      <!-- Column 1: Brand & Description -->
       <div class="footer-brand">
         <img src="assets/logo.png" alt="Quick-Pick Logo" class="footer-logo">
         <p class="footer-desc">
@@ -195,7 +187,6 @@ function renderFooter() {
         </p>
       </div>
 
-      <!-- Column 2: Links -->
       <div class="footer-links">
         <div class="footer-links-title">ลิงก์</div>
         <ul class="footer-links-list">
@@ -206,7 +197,6 @@ function renderFooter() {
         </ul>
       </div>
 
-      <!-- Column 3: Contact Details -->
       <div class="footer-contact">
         <div class="footer-contact-title">ติดต่อ</div>
         <div class="footer-contact-info">
@@ -251,7 +241,7 @@ function showToast(message, type = 'info') {
 
   const toast = document.createElement('div');
   toast.className = `toast ${type === 'success' ? 'toast-success' : type === 'error' ? 'toast-error' : ''}`;
-  
+
   let icon = '<i class="fi fi-rr-info"></i>';
   if (type === 'success') icon = '<i class="fi fi-rr-check"></i>';
   if (type === 'error') icon = '<i class="fi fi-rr-cross-circle"></i>';
@@ -269,7 +259,6 @@ function showToast(message, type = 'info') {
  * Profile Edit & Modal handlers
  */
 function initModals() {
-  // Common container for modals
   const modalRoot = document.createElement('div');
   modalRoot.id = 'commonModalRoot';
   document.body.appendChild(modalRoot);
@@ -382,6 +371,8 @@ async function handleLogout() {
     if (typeof firebaseAuth !== 'undefined' && firebaseAuth) await firebaseAuth.signOut();
     AppState.logout();
     window.location.replace('index.html');
-  } catch (err) { console.error(err); showToast('ออกจากระบบไม่สำเร็จ', 'error'); }
+  } catch (err) {
+    console.error(err);
+    showToast('ออกจากระบบไม่สำเร็จ', 'error');
+  }
 }
-

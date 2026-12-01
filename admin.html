@@ -1,12 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ส่วนจัดการแอดมิน (Admin Hub) | Quick-Pick Automated Book</title>
-  
-  <!-- CSS Separation: ใช้ CSS เดิมทั้งหมด -->
+
+  <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/admin.css">
 </head>
@@ -15,7 +14,7 @@
   <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
 
-  <!-- FIX 1: ซ่อนหน้า Admin จนกว่าจะตรวจสอบสิทธิ์สำเร็จ -->
+  <!-- ซ่อนหน้า Admin จนกว่าจะตรวจสอบสิทธิ์สำเร็จ -->
   <main class="admin-wrapper" id="adminHubWrapper" style="display: none;">
 
     <!-- Admin Header -->
@@ -55,7 +54,6 @@
 
     <!-- Quick Overview Stats Strip -->
     <div class="stats-cards-grid">
-
       <div class="stat-card">
         <div class="stat-icon" style="color: #10b981; background: #d1fae5;">
           <i class="fi fi-rr-books"></i>
@@ -95,22 +93,17 @@
           <div class="stat-label">คะแนนความพึงพอใจจริง</div>
         </div>
       </div>
-
     </div>
 
     <!-- 3 Core Management Cards -->
     <div style="margin-top: 10px;">
-      <h2 style="font-size: 1.4rem; margin-bottom: 6px;">
-        เลือกเมนูการจัดการ
-      </h2>
+      <h2 style="font-size: 1.4rem; margin-bottom: 6px;">เลือกเมนูการจัดการ</h2>
       <p style="color: var(--color-text-sub); font-size: 0.92rem; margin-bottom: 20px;">
         คลิกเลือกเมนูที่ต้องการเพื่อเข้าสู่หน้าเว็บเพจการจัดการเฉพาะด้าน
       </p>
     </div>
 
     <div class="admin-hub-grid">
-
-      <!-- 1. จัดการรายการหนังสือ -->
       <a href="admin-books.html" class="admin-hub-card">
         <div>
           <div class="admin-hub-card-icon">
@@ -126,7 +119,6 @@
         </span>
       </a>
 
-      <!-- 2. สถิติการใช้งาน -->
       <a href="admin-stats.html" class="admin-hub-card">
         <div>
           <div class="admin-hub-card-icon" style="color: #0284c7; background: #e0f2fe;">
@@ -142,7 +134,6 @@
         </span>
       </a>
 
-      <!-- 3. จัดการความคิดเห็น -->
       <a href="admin-comments.html" class="admin-hub-card">
         <div>
           <div class="admin-hub-card-icon" style="color: #8c3b9b; background: var(--color-purple-light);">
@@ -157,11 +148,9 @@
           <i class="fi fi-rr-arrow-right"></i> เข้าจัดการความคิดเห็น
         </span>
       </a>
-
     </div>
   </main>
 
-  <!-- FIX 2: แสดงข้อความระหว่างตรวจสอบสิทธิ์ -->
   <div id="adminAuthStatus" style="text-align: center; padding: 60px 20px;">
     กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบ...
   </div>
@@ -169,48 +158,32 @@
   <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
 
-  <!-- FIX 3: เพิ่ม Firebase SDK และ Config -->
+  <!-- Firebase SDKs & Config -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-config.js"></script>
 
-  <!-- JS Separation: ใช้ไฟล์เดิม -->
+  <!-- JS Separation -->
   <script src="js/books_data.js"></script>
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
 
   <script>
-
-    // ========================================
-    // FIX 4: ตรวจสอบสิทธิ์ Admin ผ่าน Firebase จริง
-    // ========================================
-
     document.addEventListener('DOMContentLoaded', () => {
-
       const wrapper = document.getElementById('adminHubWrapper');
       const authStatus = document.getElementById('adminAuthStatus');
 
-      // ตรวจสอบว่า Firebase พร้อมใช้งานหรือไม่
-      if (
-        typeof firebaseAuth === 'undefined' ||
-        typeof firebaseDb === 'undefined' ||
-        !firebaseAuth ||
-        !firebaseDb
-      ) {
+      if (typeof firebaseAuth === 'undefined' || typeof firebaseDb === 'undefined' || !firebaseAuth || !firebaseDb) {
         authStatus.textContent = 'ไม่สามารถเชื่อมต่อ Firebase ได้';
-        console.error('Firebase is not initialized');
         return;
       }
 
-      // รอ Firebase โหลด Session ให้เสร็จก่อน
       firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
-
         wrapper.style.display = 'none';
         authStatus.style.display = 'block';
 
-        // หากยังไม่ได้เข้าสู่ระบบ
         if (!firebaseUser) {
           AppState.logout();
           window.location.replace('admin-login.html');
@@ -218,28 +191,16 @@
         }
 
         try {
-
-          // ดึงข้อมูลผู้ใช้จาก Firestore ตาม UID จริง
-          const userDoc = await firebaseDb
-            .collection('users')
-            .doc(firebaseUser.uid)
-            .get();
-
-          // ตรวจสอบสิทธิ์ Admin
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
           if (!userDoc.exists || userDoc.data().role !== 'admin') {
-
             authStatus.textContent = 'ไม่มีสิทธิ์ผู้ดูแลระบบ';
-
             await firebaseAuth.signOut();
             AppState.logout();
-
             window.location.replace('admin-login.html');
             return;
           }
 
           const userData = userDoc.data();
-
-          // อัปเดตข้อมูล Session ให้ตรงกับ Firebase
           AppState.setUser({
             uid: firebaseUser.uid,
             username: userData.username || 'admin',
@@ -249,44 +210,24 @@
             role: 'admin'
           });
 
-          // อัปเดต Navbar
-          if (typeof renderNavbar === 'function') {
-            renderNavbar();
-          }
+          if (typeof renderNavbar === 'function') renderNavbar();
 
-          // ผ่านการตรวจสอบแล้ว แสดงหน้า Admin เดิม
           authStatus.style.display = 'none';
           wrapper.style.display = '';
 
-          // โหลดข้อมูลสถิติ
           await loadQuickStats();
-
         } catch (error) {
-
           console.error('Admin authentication error:', error);
-
           wrapper.style.display = 'none';
           authStatus.style.display = 'block';
-          authStatus.textContent =
-            'ไม่สามารถตรวจสอบสิทธิ์ผู้ดูแลระบบได้: ' +
-            (error.code || error.message);
-
+          authStatus.textContent = 'ไม่สามารถตรวจสอบสิทธิ์ผู้ดูแลระบบได้: ' + (error.code || error.message);
         }
-
       });
-
     });
 
-
-    // ========================================
-    // FIX 5: โหลดสถิติโดยแยกจากระบบ Authentication
-    // ========================================
-
     async function loadQuickStats() {
-      // โหลดสถิติจริงจาก Firebase Firestore
       try {
         const stats = await AppState.fetchFirebaseStats();
-
         document.getElementById('quickVisits').textContent = stats.visitCount.toLocaleString();
         document.getElementById('quickOpac').textContent = stats.opacCount.toLocaleString();
 
@@ -303,7 +244,6 @@
         document.getElementById('quickRating').textContent = '-';
       }
 
-      // โหลดจำนวนหนังสือจาก Google Sheets API
       try {
         const books = await BookAPI.getAllBooks();
         if (!Array.isArray(books)) throw new Error('Invalid book data');
@@ -313,8 +253,6 @@
         document.getElementById('quickTotalBooks').textContent = 'โหลดข้อมูลไม่ได้';
       }
     }
-
   </script>
-
 </body>
 </html>

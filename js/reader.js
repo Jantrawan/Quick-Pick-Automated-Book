@@ -1,6 +1,6 @@
 /**
  * Quick-Pick Automated Book - Reader Page Logic
- * Strictly designed according to ระบบอ่านหนังสือ.pdf
+ * Connected to Firebase Firestore for Comments, Book Average Rating & Service Feedback.
  */
 
 let currentBook = null;
@@ -14,9 +14,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadReaderBook();
 });
 
-/**
- * Initialize 5-Star Book Rating Component below Comment box (Requirement 2)
- */
 function initBookRatingComponent() {
   const starsContainer = document.getElementById('bookRatingStars');
   if (!starsContainer) return;
@@ -51,26 +48,40 @@ function initBookRatingComponent() {
   });
 }
 
+async function loadBookAverageRating(bookId) {
+  const summaryEl = document.getElementById('bookAvgRatingSummary');
+  if (!summaryEl || !bookId) return;
+
+  try {
+    const { average, count } = await AppState.getBookRatingSummary(bookId);
+    if (count > 0) {
+      summaryEl.innerHTML = `<span style="color: #eab308;">★</span> คะแนนเฉลี่ย <strong>${average.toFixed(1)} / 5.0</strong> (จาก ${count.toLocaleString()} ผู้ให้คะแนน)`;
+    } else {
+      summaryEl.textContent = 'ยังไม่มีคะแนนประเมิน เป็นคนแรกที่ให้ดาวหนังสือเล่มนี้!';
+    }
+  } catch (err) {
+    console.error('Load book average rating error:', err);
+    summaryEl.textContent = 'ไม่สามารถโหลดคะแนนเฉลี่ยได้';
+  }
+}
+
 async function handleRateCurrentBook() {
   if (!currentBook) return;
 
-  const bookId = currentBook.book_id || currentBook.id || null;
+  const bookId = currentBook.book_id || currentBook.id;
   const bookTitle = currentBook.title || 'นวนิยาย';
   const btnRate = document.getElementById('btnRateBook');
   if (btnRate) btnRate.disabled = true;
 
   try {
-    await AppState.addRating(currentBookRating, `ให้คะแนนหนังสือนวนิยาย: ${bookTitle}`, {
-      type: 'book',
-      bookId,
-      bookTitle
-    });
+    await AppState.addBookRatingToFirebase(bookId, bookTitle, currentBookRating);
 
     const statusEl = document.getElementById('bookRatingStatusText');
     if (statusEl) {
       statusEl.innerHTML = `<span style="color: #10b981; font-weight: 600;"><i class="fi fi-sr-check"></i> บันทึกคะแนน ${currentBookRating} ดาว ให้แก่เรื่องนี้เรียบร้อยแล้ว</span>`;
     }
 
+    await loadBookAverageRating(bookId);
     showToast(`ขอบคุณสำหรับการให้คะแนน ${currentBookRating} ดาว แก่เรื่อง "${bookTitle}"`, 'success');
   } catch (err) {
     console.error('Save book rating error:', err);
@@ -80,15 +91,11 @@ async function handleRateCurrentBook() {
   }
 }
 
-/**
- * Initialize paper background mode and font size selectors
- */
 function initReaderControls() {
   const paperBtns = document.querySelectorAll('.paper-pill-btn');
   const fontBtns = document.querySelectorAll('.font-btn');
   const articleBox = document.getElementById('readerArticleBox');
 
-  // Load saved preferences
   const savedPaper = localStorage.getItem('quickpick_reader_paper') || 'eyecare';
   const savedFont = localStorage.getItem('quickpick_reader_font') || 'medium';
 
@@ -126,9 +133,6 @@ function initReaderControls() {
   }
 }
 
-/**
- * Load book based on query params (?id=... or ?time=...)
- */
 async function loadReaderBook() {
   const params = new URLSearchParams(window.location.search);
   const targetId = params.get('id');
@@ -143,7 +147,7 @@ async function loadReaderBook() {
     allActiveBooks = books.filter(b => b.status === 'active' || b.status === true || !b.status);
 
     if (allActiveBooks.length === 0) {
-      allActiveBooks = books; // Fallback to all if status filtering leaves none
+      allActiveBooks = books;
     }
 
     if (targetId) {
@@ -151,7 +155,6 @@ async function loadReaderBook() {
     }
 
     if (!currentBook) {
-      // Pick random book by time or generic random
       currentBook = pickRandomBook(currentFilterTime);
     }
 
@@ -173,9 +176,6 @@ async function loadReaderBook() {
   }
 }
 
-/**
- * Pick a random book from pool, optionally filtering by read_time
- */
 function pickRandomBook(timeFilter = null) {
   let pool = allActiveBooks;
   if (timeFilter) {
@@ -183,7 +183,6 @@ function pickRandomBook(timeFilter = null) {
     if (filtered.length > 0) pool = filtered;
   }
 
-  // Avoid picking the exact same book if pool has more than 1
   if (pool.length > 1 && currentBook) {
     pool = pool.filter(b => (b.book_id || b.id) !== (currentBook.book_id || currentBook.id));
   }
@@ -192,27 +191,15 @@ function pickRandomBook(timeFilter = null) {
   return pool[randomIndex] || null;
 }
 
-/**
- * Render the book content and purple card
- */
 function renderBookDetails(book) {
-  // 1. Excerpt Area
   const titleMetaEl = document.getElementById('readerTitleMeta');
   const headingEl = document.getElementById('readerHeading');
   const textEl = document.getElementById('readerText');
 
-  if (titleMetaEl) {
-    titleMetaEl.textContent = `เรื่อง : ${book.title || ''} / ${book.author || ''}`;
-  }
-  if (headingEl) {
-    headingEl.textContent = book.excerpt_type || 'คำโปรย';
-  }
-  if (textEl) {
-    textEl.textContent = book.content || 'ไม่มีเนื้อหาตัวอย่าง';
-  }
+  if (titleMetaEl) titleMetaEl.textContent = `เรื่อง : ${book.title || ''} / ${book.author || ''}`;
+  if (headingEl) headingEl.textContent = book.excerpt_type || 'คำโปรย';
+  if (textEl) textEl.textContent = book.content || 'ไม่มีเนื้อหาตัวอย่าง';
 
-  // 2. Purple Card Info
-  const coverEl = document.getElementById('bookCoverImg');
   const coverWrapEl = document.getElementById('bookCoverWrapper');
   const cardTitleEl = document.getElementById('cardBookTitle');
   const cardAuthorEl = document.getElementById('cardBookAuthor');
@@ -239,7 +226,6 @@ function renderBookDetails(book) {
     }
   }
 
-  // OPAC Link
   if (btnOpac) {
     btnOpac.onclick = () => {
       AppState.recordOpacClick(book.title || 'นวนิยาย');
@@ -248,23 +234,23 @@ function renderBookDetails(book) {
     };
   }
 
-  // Favorite Button
-  updateFavoriteButtonState(book.book_id || book.id);
+  const bookId = book.book_id || book.id;
+  updateFavoriteButtonState(bookId);
   if (btnFav) {
     btnFav.onclick = () => {
-      const bookId = currentBook.book_id || currentBook.id;
-      const res = AppState.toggleFavorite(bookId);
+      const id = currentBook.book_id || currentBook.id;
+      const res = AppState.toggleFavorite(id);
       if (!res.success) {
         showToast(res.message, 'error');
       } else {
-        updateFavoriteButtonState(bookId);
+        updateFavoriteButtonState(id);
         showToast(res.isFavorite ? 'บันทึกเป็นรายการโปรดแล้ว' : 'นำออกจากรายการโปรดแล้ว', 'success');
       }
     };
   }
 
-  // 3. Render Comments
-  renderCommentsList(book.book_id || book.id);
+  loadBookAverageRating(bookId);
+  renderCommentsList(bookId);
 }
 
 function updateFavoriteButtonState(bookId) {
@@ -272,14 +258,11 @@ function updateFavoriteButtonState(bookId) {
   if (!btnFav) return;
   const isFav = AppState.isFavorite(bookId);
   btnFav.classList.toggle('favorited', isFav);
-  btnFav.innerHTML = isFav 
-    ? '<i class="fi fi-sr-heart"></i>' 
+  btnFav.innerHTML = isFav
+    ? '<i class="fi fi-sr-heart"></i>'
     : '<i class="fi fi-rr-heart"></i>';
 }
 
-/**
- * Handle "สุ่มใหม่" button
- */
 function handleRandomNext() {
   if (currentBook) {
     AppState.addToHistory(currentBook, 'skipped');
@@ -290,8 +273,6 @@ function handleRandomNext() {
     currentBook = nextBook;
     renderBookDetails(currentBook);
     AppState.addToHistory(currentBook, 'read');
-
-    // Smooth scroll to top of article
     window.scrollTo({ top: 80, behavior: 'smooth' });
     showToast(`สุ่มเรื่องใหม่: ${nextBook.title}`, 'info');
   } else {
@@ -299,9 +280,6 @@ function handleRandomNext() {
   }
 }
 
-/**
- * Handle "ให้คะแนนบริการของเรา" button
- */
 function openRatingModal() {
   const root = document.getElementById('commonModalRoot');
   root.innerHTML = `
@@ -354,7 +332,7 @@ function openRatingModal() {
     const feedbackEl = document.getElementById('ratingFeedbackText');
     const feedbackText = feedbackEl ? feedbackEl.value : '';
     try {
-      await AppState.addRating(selectedScore, feedbackText, { type: 'service' });
+      await AppState.addRating(selectedScore, feedbackText);
       closeCommonModal();
       showToast('ขอบพระคุณสำหรับคะแนนความพึงพอใจของคุณ!', 'success');
     } catch (err) {
@@ -364,80 +342,124 @@ function openRatingModal() {
   };
 }
 
-/**
- * Comments section logic
- */
-function renderCommentsList(bookId) {
+function escapeCommentHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatCommentTime(item) {
+  let d = null;
+  if (item && item.createdAt && typeof item.createdAt.toDate === 'function') {
+    d = item.createdAt.toDate();
+  } else if (item && item.createdAtIso) {
+    d = new Date(item.createdAtIso);
+  }
+  if (!d || isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('th-TH', {
+    day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit'
+  });
+}
+
+async function renderCommentsList(bookId) {
   const container = document.getElementById('commentsContainer');
   if (!container) return;
 
-  const comments = AppState.getComments(bookId);
-
-  if (comments.length === 0) {
-    container.innerHTML = `
-      <div style="text-align: center; color: var(--color-text-sub); padding: 24px 0;">
-        ยังไม่มีความคิดเห็น เป็นคนแรกที่เริ่มพูดคุยเกี่ยวกับหนังสือเล่มนี้!
-      </div>
-    `;
-    return;
-  }
-
-  container.innerHTML = comments.map(c => {
-    const isLiked = AppState.isCommentLiked(c.id);
-    return `
-    <div class="comment-row" id="comment_${c.id}">
-      <div class="comment-avatar">
-        <i class="fi fi-rr-user"></i>
-      </div>
-      <div class="comment-body">
-        <div class="comment-author-name">${c.author}</div>
-        <div class="comment-bubble">
-          <div>${c.text}</div>
-          <div class="comment-bubble-footer">
-            <button class="comment-action-link ${isLiked ? 'liked' : ''}" onclick="handleLikeComment('${bookId}', '${c.id}')" title="${isLiked ? 'คลิกเพื่อยกเลิกถูกใจ' : 'คลิกเพื่อถูกใจ'}">
-              <i class="fi ${isLiked ? 'fi-sr-heart' : 'fi-rr-heart'}"></i> ${isLiked ? 'ถูกใจแล้ว' : 'ถูกใจ'} ${c.likes || 0}
-            </button>
-            <button class="comment-action-link" onclick="toggleReplyBox('${bookId}', '${c.id}')">
-              <i class="fi fi-rr-reply"></i> ตอบกลับ
-            </button>
-          </div>
-        </div>
-
-        <!-- Nested Replies -->
-        ${(c.replies && c.replies.length > 0) ? c.replies.map(r => `
-          <div class="comment-reply-row">
-            <div class="reply-body">
-              <div class="reply-author-name">${r.author}</div>
-              <div class="reply-bubble">
-                <div>${r.text}</div>
-                <div class="reply-bubble-footer">
-                  <span style="font-size: 0.75rem; opacity: 0.8;">${r.timestamp || ''}</span>
-                  <button class="comment-action-link" onclick="toggleReplyBox('${bookId}', '${c.id}')">
-                    ตอบกลับ
-                  </button>
-                </div>
-              </div>
-            </div>
-            <div class="comment-avatar" style="width: 38px; height: 38px; min-width: 38px; font-size: 1.1rem;">
-              <i class="fi fi-rr-user"></i>
-            </div>
-          </div>
-        `).join('') : ''}
-
-        <!-- Inline Reply Input Box (Hidden by default) -->
-        <div id="replyBox_${c.id}" style="display: none; margin-top: 10px; padding-left: 20px;">
-          <div style="display: flex; gap: 8px;">
-            <input type="text" id="replyInput_${c.id}" class="form-input" placeholder="เขียนคำตอบกลับ..." style="border-radius: var(--radius-full); padding: 8px 16px;">
-            <button class="btn-yellow" style="padding: 6px 16px; font-size: 0.85rem;" onclick="submitReply('${bookId}', '${c.id}')">ส่ง</button>
-          </div>
-        </div>
-      </div>
+  container.innerHTML = `
+    <div style="text-align: center; color: var(--color-text-sub); padding: 20px 0;">
+      กำลังโหลดความคิดเห็น...
     </div>
   `;
-  }).join('');
+
+  try {
+    const comments = await AppState.getCommentsFromFirebase(bookId);
+    const currentUid = (typeof firebaseAuth !== 'undefined' && firebaseAuth && firebaseAuth.currentUser)
+      ? firebaseAuth.currentUser.uid
+      : (AppState.getUser()?.uid || null);
+
+    if (comments.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; color: var(--color-text-sub); padding: 24px 0;">
+          ยังไม่มีความคิดเห็น เป็นคนแรกที่เริ่มพูดคุยเกี่ยวกับหนังสือเล่มนี้!
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = comments.map(c => {
+      const likedBy = Array.isArray(c.likedBy) ? c.likedBy : [];
+      const isLiked = currentUid ? likedBy.includes(currentUid) : false;
+      const likesCount = typeof c.likes === 'number' ? c.likes : likedBy.length;
+      const timeLabel = formatCommentTime(c);
+
+      return `
+      <div class="comment-row" id="comment_${c.id}">
+        <div class="comment-avatar">
+          ${c.avatar
+            ? `<img src="${escapeCommentHtml(c.avatar)}" alt="${escapeCommentHtml(c.author)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+            : `<i class="fi fi-rr-user"></i>`}
+        </div>
+        <div class="comment-body">
+          <div class="comment-author-name">
+            ${escapeCommentHtml(c.author || 'สมาชิก')}
+            ${timeLabel ? `<span style="font-size: 0.75rem; font-weight: 400; color: var(--color-text-sub); margin-left: 8px;">${timeLabel}</span>` : ''}
+          </div>
+          <div class="comment-bubble">
+            <div>${escapeCommentHtml(c.text)}</div>
+            <div class="comment-bubble-footer">
+              <button class="comment-action-link ${isLiked ? 'liked' : ''}" onclick="handleLikeComment('${bookId}', '${c.id}')" title="${isLiked ? 'คลิกเพื่อยกเลิกถูกใจ' : 'คลิกเพื่อถูกใจ'}">
+                <i class="fi ${isLiked ? 'fi-sr-heart' : 'fi-rr-heart'}"></i> ${isLiked ? 'ถูกใจแล้ว' : 'ถูกใจ'} ${likesCount}
+              </button>
+              <button class="comment-action-link" onclick="toggleReplyBox('${bookId}', '${c.id}')">
+                <i class="fi fi-rr-reply"></i> ตอบกลับ
+              </button>
+            </div>
+          </div>
+
+          ${(Array.isArray(c.replies) && c.replies.length > 0) ? c.replies.map(r => `
+            <div class="comment-reply-row">
+              <div class="reply-body">
+                <div class="reply-author-name">${escapeCommentHtml(r.author || 'สมาชิก')}</div>
+                <div class="reply-bubble">
+                  <div>${escapeCommentHtml(r.text)}</div>
+                  <div class="reply-bubble-footer">
+                    <span style="font-size: 0.75rem; opacity: 0.8;">${formatCommentTime(r)}</span>
+                    <button class="comment-action-link" onclick="toggleReplyBox('${bookId}', '${c.id}')">
+                      ตอบกลับ
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="comment-avatar" style="width: 38px; height: 38px; min-width: 38px; font-size: 1.1rem;">
+                <i class="fi fi-rr-user"></i>
+              </div>
+            </div>
+          `).join('') : ''}
+
+          <div id="replyBox_${c.id}" style="display: none; margin-top: 10px; padding-left: 20px;">
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="replyInput_${c.id}" class="form-input" placeholder="เขียนคำตอบกลับ..." style="border-radius: var(--radius-full); padding: 8px 16px;">
+              <button class="btn-yellow" style="padding: 6px 16px; font-size: 0.85rem;" onclick="submitReply('${bookId}', '${c.id}')">ส่ง</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    }).join('');
+  } catch (err) {
+    console.error('Load comments error:', err);
+    container.innerHTML = `
+      <div style="text-align: center; color: #ef4444; padding: 20px 0;">
+        โหลดความคิดเห็นไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ
+      </div>
+    `;
+  }
 }
 
-function handleAddComment() {
+async function handleAddComment() {
   const input = document.getElementById('commentTextInput');
   if (!input) return;
 
@@ -446,23 +468,36 @@ function handleAddComment() {
     showToast('กรุณากรอกความคิดเห็นก่อนกดส่ง', 'error');
     return;
   }
-
   if (!currentBook) return;
 
   const bookId = currentBook.book_id || currentBook.id;
-  AppState.addComment(bookId, text);
-  input.value = '';
-  renderCommentsList(bookId);
-  showToast('เพิ่มความคิดเห็นเรียบร้อยแล้ว', 'success');
+  try {
+    await AppState.addCommentToFirebase(bookId, text);
+    input.value = '';
+    await renderCommentsList(bookId);
+    showToast('เพิ่มความคิดเห็นเรียบร้อยแล้ว', 'success');
+  } catch (err) {
+    if (err.message === 'AUTH_REQUIRED') {
+      showToast('กรุณาเข้าสู่ระบบก่อนแสดงความคิดเห็น', 'error');
+      return;
+    }
+    console.error('Add comment error:', err);
+    showToast('ส่งความคิดเห็นไม่สำเร็จ: ' + (err.code || err.message), 'error');
+  }
 }
 
-function handleLikeComment(bookId, commentId) {
-  const res = AppState.toggleCommentLike(bookId, commentId);
-  renderCommentsList(bookId);
-  if (res.liked) {
-    showToast('ถูกใจความคิดเห็นแล้ว', 'success');
-  } else {
-    showToast('ยกเลิกการถูกใจแล้ว', 'info');
+async function handleLikeComment(bookId, commentId) {
+  try {
+    const res = await AppState.toggleCommentLikeFirebase(commentId);
+    await renderCommentsList(bookId);
+    showToast(res.liked ? 'ถูกใจความคิดเห็นแล้ว' : 'ยกเลิกการถูกใจแล้ว', res.liked ? 'success' : 'info');
+  } catch (err) {
+    if (err.message === 'AUTH_REQUIRED') {
+      showToast('กรุณาเข้าสู่ระบบก่อนกดถูกใจความคิดเห็น', 'error');
+      return;
+    }
+    console.error('Like comment error:', err);
+    showToast('ไม่สามารถกดถูกใจได้: ' + (err.code || err.message), 'error');
   }
 }
 
@@ -477,7 +512,7 @@ function toggleReplyBox(bookId, commentId) {
   }
 }
 
-function submitReply(bookId, commentId) {
+async function submitReply(bookId, commentId) {
   const input = document.getElementById(`replyInput_${commentId}`);
   if (!input) return;
 
@@ -487,7 +522,16 @@ function submitReply(bookId, commentId) {
     return;
   }
 
-  AppState.addReply(bookId, commentId, text);
-  renderCommentsList(bookId);
-  showToast('ส่งคำตอบกลับเรียบร้อยแล้ว', 'success');
+  try {
+    await AppState.addReplyToFirebase(commentId, text);
+    await renderCommentsList(bookId);
+    showToast('ส่งคำตอบกลับเรียบร้อยแล้ว', 'success');
+  } catch (err) {
+    if (err.message === 'AUTH_REQUIRED') {
+      showToast('กรุณาเข้าสู่ระบบก่อนตอบกลับความคิดเห็น', 'error');
+      return;
+    }
+    console.error('Submit reply error:', err);
+    showToast('ส่งคำตอบกลับไม่สำเร็จ: ' + (err.code || err.message), 'error');
+  }
 }

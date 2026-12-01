@@ -4,22 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบอ่านหนังสือ | Quick-Pick Automated Book</title>
-  
+
   <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/reader.css">
 </head>
 <body>
 
-  <!-- Dynamic Header & Navbar (Matching PDF Header) -->
+  <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
 
-  <!-- Reader Page Content Wrapper (Designed strictly according to ระบบอ่านหนังสือ.pdf) -->
+  <!-- Reader Page Content Wrapper -->
   <main class="reader-page-wrapper" id="readerContentWrapper">
 
-    <!-- Reading Customization Toolbar (Paper Mode & Font Size) -->
+    <!-- Reading Customization Toolbar -->
     <div class="reader-controls-bar">
-      <!-- Paper Color Modes: ถนอมสายตา, ขาว, ดำเทา -->
       <div class="control-group">
         <span class="control-label"><i class="fi fi-rr-palette"></i> สีกระดาษ:</span>
         <div class="paper-selector">
@@ -35,7 +34,6 @@
         </div>
       </div>
 
-      <!-- Font Size Modes: เล็ก (14 pt), ปกติ (16 pt), ใหญ่ (20 pt) -->
       <div class="control-group">
         <span class="control-label"><i class="fi fi-rr-text-size"></i> ขนาดอักษร:</span>
         <div class="font-size-selector">
@@ -46,62 +44,41 @@
       </div>
     </div>
 
-    <!-- Article Reading Area (Matches PDF Screenshot Layout) -->
+    <!-- Article Reading Area -->
     <article class="reader-article-box paper-eyecare font-medium" id="readerArticleBox">
-      <!-- "เรื่อง : [ชื่อเรื่อง] / [ผู้แต่ง]" -->
-      <div class="book-title-meta" id="readerTitleMeta">
-        เรื่อง : กำลังโหลด...
-      </div>
-
-      <!-- "คำโปรย" Heading -->
-      <h1 class="excerpt-heading" id="readerHeading">
-        คำโปรย
-      </h1>
-
-      <!-- Excerpt Body Text -->
-      <div class="excerpt-text" id="readerText">
-        กำลังโหลดเนื้อหาตัวอย่างนวนิยายจากระบบฐานข้อมูล...
-      </div>
+      <div class="book-title-meta" id="readerTitleMeta">เรื่อง : กำลังโหลด...</div>
+      <h1 class="excerpt-heading" id="readerHeading">คำโปรย</h1>
+      <div class="excerpt-text" id="readerText">กำลังโหลดเนื้อหาตัวอย่างนวนิยายจากระบบฐานข้อมูล...</div>
     </article>
 
-    <!-- Book Details Purple Card (Matching PDF Book Card) -->
+    <!-- Book Details Purple Card -->
     <section class="book-card-purple" id="bookCardPurple">
-      <!-- Cover Image Wrapper -->
       <div class="book-card-cover-wrapper" id="bookCoverWrapper">
         <div class="book-card-cover-placeholder">
           <i class="fi fi-rr-book-alt" style="font-size: 2.2rem;"></i>
         </div>
       </div>
 
-      <!-- Metadata & OPAC Navigation -->
       <div class="book-card-info">
         <div class="book-card-rows">
-          <!-- Book Title -->
           <div class="book-meta-row">
             <span class="book-meta-icon"><i class="fi fi-rr-book-alt"></i></span>
             <span id="cardBookTitle">-</span>
           </div>
-
-          <!-- Author -->
           <div class="book-meta-row">
             <span class="book-meta-icon"><i class="fi fi-rr-user"></i></span>
             <span id="cardBookAuthor">-</span>
           </div>
-
-          <!-- Publisher -->
           <div class="book-meta-row">
             <span class="book-meta-icon"><i class="fi fi-rr-building"></i></span>
             <span id="cardBookPublisher">-</span>
           </div>
-
-          <!-- Call Number -->
           <div class="book-meta-row">
             <span class="book-meta-icon"><i class="fi fi-rr-barcode"></i></span>
             <span id="cardBookCallNumber">-</span>
           </div>
         </div>
 
-        <!-- Bottom Actions (Heart & Yellow OPAC Button) -->
         <div class="book-card-bottom-actions">
           <button class="btn-favorite-heart" id="btnFav" title="บันทึกรายการโปรด">
             <i class="fi fi-rr-heart"></i>
@@ -113,7 +90,7 @@
       </div>
     </section>
 
-    <!-- Under Card Action Buttons: "ให้คะแนนบริการของเรา" & "สุ่มใหม่" -->
+    <!-- Under Card Action Buttons -->
     <div class="reader-sub-actions">
       <button class="btn-action-yellow" onclick="openRatingModal()">
         <i class="fi fi-rr-star"></i> ให้คะแนนบริการของเรา
@@ -123,11 +100,10 @@
       </button>
     </div>
 
-    <!-- Comments Section (Matching PDF Design) -->
+    <!-- Comments Section -->
     <section class="comments-section">
       <h2 class="comments-title">ความคิดเห็น</h2>
 
-      <!-- Comment Input Box -->
       <div class="comment-input-card">
         <textarea id="commentTextInput" class="comment-textarea" placeholder="ใส่ความคิดเห็นของคุณที่นี่"></textarea>
         <div class="comment-input-actions">
@@ -136,12 +112,15 @@
           </button>
         </div>
 
-        <!-- Book Star Rating Section (Requirement 2: Below Comment Box, 5 Stars, UI same as comment submit button) -->
+        <!-- Book Star Rating Section + Average Rating from Firebase -->
         <div class="book-rating-box">
           <div class="book-rating-info">
             <span class="book-rating-heading">
               <i class="fi fi-sr-star" style="color: #ffd600;"></i> ให้คะแนนหนังสือนวนิยายเรื่องนี้:
             </span>
+            <div id="bookAvgRatingSummary" style="font-size: 0.9rem; font-weight: 600; color: var(--color-purple-dark); margin: 4px 0;">
+              กำลังโหลดคะแนนเฉลี่ย...
+            </div>
             <span class="book-rating-status-text" id="bookRatingStatusText">คลิกเลือกจำนวนดาวที่คุณต้องการประเมิน</span>
           </div>
           <div class="book-rating-action-group">
@@ -157,10 +136,9 @@
             </button>
           </div>
         </div>
-
       </div>
 
-      <!-- Public Comments List with Likes & Replies -->
+      <!-- Public Comments List -->
       <div class="comments-list" id="commentsContainer">
         <!-- Rendered by reader.js -->
       </div>
@@ -168,17 +146,13 @@
 
   </main>
 
-  <!-- Dynamic Footer (Strictly matching PDF Layout) -->
+  <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
 
   <!-- Firebase SDKs & Config -->
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-
   <script src="js/firebase-config.js"></script>
 
   <!-- JS Separation -->
