@@ -8,7 +8,18 @@ document.addEventListener('DOMContentLoaded', () => {
   renderNavbar();
   renderFooter();
   initModals();
-  AppState.recordVisit();
+
+  // นับสถิติการเข้าชมเฉพาะหน้าหลัก (index.html หรือการสแกน QR เข้าหน้าหลัก)
+  if (typeof AppState !== 'undefined' && AppState.isHomePage()) {
+    if (typeof firebaseAuth !== 'undefined' && firebaseAuth) {
+      const unsubscribe = firebaseAuth.onAuthStateChanged((fbUser) => {
+        unsubscribe();
+        AppState.recordVisit(fbUser);
+      });
+    } else {
+      AppState.recordVisit(null);
+    }
+  }
 });
 
 /**

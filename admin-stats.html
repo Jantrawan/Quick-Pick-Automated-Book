@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>สถิติการใช้งานจริง | Quick-Pick Automated Book</title>
-  
+
   <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/admin.css">
@@ -14,20 +14,31 @@
   <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
 
+  <!-- ซ่อนเนื้อหาจนกว่าจะตรวจสอบสิทธิ์แอดมินผ่าน -->
+  <div id="adminAuthStatus" style="text-align: center; padding: 60px 20px;">
+    กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบ...
+  </div>
+
   <!-- Admin Stats Page Wrapper -->
-  <main class="admin-wrapper">
+  <main class="admin-wrapper" id="adminStatsWrapper" style="display: none;">
     <!-- Header -->
     <header class="admin-header">
       <div class="admin-title-group">
         <h1>
           <i class="fi fi-rr-chart-histogram" style="color: #0284c7;"></i> สถิติการใช้งานจริงของผู้ใช้ (Real Usage Analytics)
         </h1>
-        <p>บันทึกและประมวลผลจากการเข้าชม การคลิกเข้า Web OPAC และการประเมินความพึงพอใจจริงของผู้ใช้งาน</p>
+        <p>บันทึกจากฐานข้อมูล Firebase จริง เฉพาะการสแกน QR / เปิดหน้าหลัก การคลิก Web OPAC และผลประเมินความพึงพอใจ</p>
       </div>
-      <div class="admin-top-actions">
-        <button class="btn-outline" onclick="loadRealStats()"><i class="fi fi-rr-refresh"></i> รีเฟรชสถิติ</button>
+      <div class="admin-top-actions" style="flex-wrap: wrap;">
+        <!-- ส่งออก CSV รายเดือน -->
+        <div class="csv-export-group">
+          <input type="month" id="csvExportMonth" class="month-picker-input" title="เลือกเดือนที่ต้องการส่งออก">
+          <button class="btn-yellow" onclick="exportMonthlyCsv()">
+            <i class="fi fi-rr-download"></i> ส่งออก CSV รายเดือน
+          </button>
+        </div>
         <a href="admin.html" class="btn-outline"><i class="fi fi-rr-arrow-left"></i> กลับหน้าหลักแอดมิน</a>
-        <a href="index.html" class="btn-yellow"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
+        <a href="index.html" class="btn-outline"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
       </div>
     </header>
 
@@ -55,7 +66,7 @@
         </div>
         <div class="stat-info">
           <div class="stat-value" id="statVisitsVal">0</div>
-          <div class="stat-label">ยอดเข้าชมเว็บไซต์จริง (ครั้ง)</div>
+          <div class="stat-label">ยอดเข้าชมหน้าหลัก / สแกน QR (ครั้ง)</div>
         </div>
       </div>
 
@@ -74,7 +85,7 @@
           <i class="fi fi-rr-star"></i>
         </div>
         <div class="stat-info">
-          <div class="stat-value" id="statAvgRatingVal">0.0</div>
+          <div class="stat-value" id="statAvgRatingVal">-</div>
           <div class="stat-label" id="statRatingCountLabel">คะแนนความพึงพอใจเฉลี่ย</div>
         </div>
       </div>
@@ -90,7 +101,7 @@
       </div>
     </div>
 
-    <!-- Peak Times Hourly Chart (Based on Real Visits) -->
+    <!-- Peak Times Hourly Chart (Based on Real Home Visits - ไม่มีปุ่มจำลอง) -->
     <div class="chart-box">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
@@ -98,12 +109,12 @@
             <i class="fi fi-rr-clock" style="color: var(--color-purple);"></i> ช่วงเวลาที่ผู้ใช้เข้าชมจริง (Peak Visit Hours)
           </h3>
           <span style="font-size: 0.85rem; color: var(--color-text-sub);">
-            บันทึกตามช่วงเวลาจริงของการเข้าใช้งานของผู้ใช้
+            นับเฉพาะการสแกน QR Code หรือเปิดหน้าหลัก (index.html) จากฐานข้อมูลจริง
           </span>
         </div>
-        <button class="btn-outline" style="font-size: 0.8rem; padding: 6px 14px;" onclick="simulateVisitEvent()">
-          <i class="fi fi-rr-plus"></i> จำลองเพิ่มยอดเข้าชมจริง
-        </button>
+        <span class="status-badge active" id="realtimeBadge">
+          <i class="fi fi-rr-wifi"></i> เชื่อมต่อ Firebase Real-time
+        </span>
       </div>
 
       <div class="chart-bars-container" id="hourlyBarsContainer">
@@ -111,19 +122,36 @@
       </div>
     </div>
 
-    <!-- Real User Feedback & Reviews Table -->
+    <!-- Real User Feedback & Reviews Overview + Table -->
     <div class="admin-table-container">
       <div class="table-toolbar">
         <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
           <i class="fi fi-rr-comment-heart" style="color: #eab308;"></i>
           <span>ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้</span>
         </div>
+        <span style="font-size: 0.88rem; color: var(--color-text-sub);" id="reviewsSummaryBadge">
+          กำลังโหลด...
+        </span>
       </div>
+
+      <!-- Rating Overview Summary -->
+      <div class="rating-overview-box" id="ratingOverviewBox">
+        <div class="rating-overview-score">
+          <div class="rating-big-number" id="overviewAvgNumber">0.0</div>
+          <div class="rating-big-stars" id="overviewAvgStars">★★★★★</div>
+          <div style="font-size: 0.85rem; color: var(--color-text-sub);" id="overviewTotalReviews">จาก 0 รีวิว</div>
+        </div>
+        <div class="rating-breakdown-bars" id="ratingBreakdownBars">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
       <div class="data-table-wrapper">
         <table class="admin-data-table">
           <thead>
             <tr>
               <th style="width: 130px;">คะแนนดาว</th>
+              <th style="width: 120px;">ประเภท</th>
               <th>ข้อความข้อเสนอแนะ</th>
               <th style="width: 170px;">ผู้ประเมิน</th>
               <th style="width: 170px;">วัน-เวลาที่ส่ง</th>
@@ -136,12 +164,13 @@
       </div>
     </div>
 
-    <!-- Recent Visit Activity Log Table -->
+    <!-- Recent Visit Activity Log Table (Grouped by Account + Pagination 20/page) -->
     <div class="admin-table-container">
       <div class="table-toolbar">
         <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
           <i class="fi fi-rr-list-check" style="color: #10b981;"></i>
-          <span>บันทึกประวัติการเข้าชมล่าสุด (Real-time Logs)</span>
+          <span>บันทึกประวัติการเข้าชมล่าสุดตามบัญชีผู้ใช้ (Real-time Logs)</span>
+          <span style="font-size: 0.85rem; font-weight: 500; color: var(--color-text-sub);" id="totalAccountsBadge"></span>
         </div>
         <button class="action-btn action-btn-delete" style="cursor: pointer;" onclick="clearStatsData()">
           <i class="fi fi-rr-trash"></i> ล้างข้อมูลสถิติ
@@ -151,15 +180,23 @@
         <table class="admin-data-table">
           <thead>
             <tr>
-              <th style="width: 200px;">วัน-เวลาที่เข้าชม</th>
-              <th>หน้าเว็บที่เปิดเข้าชม (Path)</th>
-              <th style="width: 140px;">สถานะ</th>
+              <th>บัญชีผู้ใช้ (Account)</th>
+              <th style="width: 140px;">ประเภทบัญชี</th>
+              <th style="width: 150px;">จำนวนครั้งที่เข้าชม</th>
+              <th style="width: 190px;">ช่องทางล่าสุด</th>
+              <th style="width: 185px;">เข้าชมล่าสุดเมื่อ</th>
             </tr>
           </thead>
           <tbody id="logsTbody">
             <!-- Rendered by JS -->
           </tbody>
         </table>
+      </div>
+
+      <!-- Pagination Bar (20 รายการต่อหน้า) -->
+      <div class="pagination-bar" id="logsPaginationBar" style="display: none;">
+        <div class="pagination-info" id="logsPaginationInfo"></div>
+        <div class="pagination-controls" id="logsPaginationControls"></div>
       </div>
     </div>
 
@@ -169,13 +206,9 @@
   <footer class="site-footer" id="mainFooter"></footer>
 
   <!-- Firebase SDKs & Config -->
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-
   <script src="js/firebase-config.js"></script>
 
   <!-- JS Separation -->
@@ -184,58 +217,172 @@
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
   <script>
+    const LOGS_PER_PAGE = 20;
+    let currentLogsPage = 1;
+
+    let rawVisits = [];
+    let rawOpacClicks = [];
+    let rawFeedbacks = [];
+    let groupedAccountLogs = [];
+    let unsubscribes = [];
+
     document.addEventListener('DOMContentLoaded', () => {
-      // Check admin auth
-      const user = AppState.getUser();
-      if (!user || user.role !== 'admin') {
-        window.location.href = 'admin-login.html';
-        return;
+      // ตั้งค่าเดือนเริ่มต้นของตัวเลือก CSV เป็นเดือนปัจจุบัน
+      const monthInput = document.getElementById('csvExportMonth');
+      if (monthInput) {
+        const now = new Date();
+        monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
       }
-      loadRealStats();
+
+      verifyAdminAndStart();
     });
 
-    function loadRealStats() {
-      const stats = AppState.getStats();
+    function verifyAdminAndStart() {
+      const wrapper = document.getElementById('adminStatsWrapper');
+      const authStatus = document.getElementById('adminAuthStatus');
 
-      // Metrics
-      const visits = stats.visits || 0;
-      const opacClicks = stats.opacClicks || 0;
-      const ratings = stats.ratings || [];
-      const conversion = visits > 0 ? ((opacClicks / visits) * 100).toFixed(1) : 0;
+      if (typeof firebaseAuth === 'undefined' || typeof firebaseDb === 'undefined' || !firebaseAuth || !firebaseDb) {
+        authStatus.textContent = 'ไม่สามารถเชื่อมต่อ Firebase ได้';
+        return;
+      }
+
+      firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+        if (!firebaseUser) {
+          AppState.logout();
+          window.location.replace('admin-login.html');
+          return;
+        }
+
+        try {
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+          if (!userDoc.exists || userDoc.data().role !== 'admin') {
+            await firebaseAuth.signOut();
+            AppState.logout();
+            window.location.replace('admin-login.html');
+            return;
+          }
+
+          const p = userDoc.data();
+          AppState.setUser({
+            uid: firebaseUser.uid,
+            username: p.username || 'admin',
+            name: p.name || 'ผู้ดูแลระบบหอสมุด',
+            email: firebaseUser.email,
+            avatar: firebaseUser.photoURL || p.photoURL || null,
+            role: 'admin'
+          });
+          if (typeof renderNavbar === 'function') renderNavbar();
+
+          authStatus.style.display = 'none';
+          wrapper.style.display = '';
+
+          subscribeRealtimeStats();
+        } catch (err) {
+          console.error('Admin stats auth error:', err);
+          authStatus.textContent = 'ตรวจสอบสิทธิ์ไม่สำเร็จ: ' + (err.code || err.message);
+        }
+      });
+    }
+
+    function getDocDate(item) {
+      if (item && item.createdAt && typeof item.createdAt.toDate === 'function') {
+        return item.createdAt.toDate();
+      }
+      if (item && item.createdAtIso) {
+        return new Date(item.createdAtIso);
+      }
+      return new Date(0);
+    }
+
+    function subscribeRealtimeStats() {
+      unsubscribes.forEach(fn => fn());
+      unsubscribes = [];
+
+      // 1. Real-time Visit Logs (หน้าหลักเท่านั้น)
+      const unsubVisits = firebaseDb.collection('visit_logs')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot((snap) => {
+          rawVisits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          updateAllStatsUI();
+        }, (err) => {
+          console.error('visit_logs listener error:', err);
+          showToast('โหลดประวัติการเข้าชมไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+        });
+
+      // 2. Real-time OPAC Clicks
+      const unsubOpac = firebaseDb.collection('opac_clicks')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot((snap) => {
+          rawOpacClicks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          updateMetricsCards();
+        }, (err) => {
+          console.error('opac_clicks listener error:', err);
+        });
+
+      // 3. Real-time Feedbacks & Ratings
+      const unsubFeedbacks = firebaseDb.collection('feedbacks')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot((snap) => {
+          rawFeedbacks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          updateMetricsCards();
+          renderRatingOverview(rawFeedbacks);
+          renderReviewsTable(rawFeedbacks);
+        }, (err) => {
+          console.error('feedbacks listener error:', err);
+          showToast('โหลดข้อมูลรีวิวไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+        });
+
+      unsubscribes.push(unsubVisits, unsubOpac, unsubFeedbacks);
+    }
+
+    function updateAllStatsUI() {
+      updateMetricsCards();
+      renderHourlyChart(rawVisits);
+      groupedAccountLogs = groupVisitsByAccount(rawVisits);
+
+      const totalPages = Math.max(1, Math.ceil(groupedAccountLogs.length / LOGS_PER_PAGE));
+      if (currentLogsPage > totalPages) currentLogsPage = totalPages;
+
+      renderAccountLogsTable();
+    }
+
+    function updateMetricsCards() {
+      const visits = rawVisits.length;
+      const opacClicks = rawOpacClicks.length;
+      const conversion = visits > 0 ? ((opacClicks / visits) * 100).toFixed(1) : '0.0';
 
       document.getElementById('statVisitsVal').textContent = visits.toLocaleString();
       document.getElementById('statOpacVal').textContent = opacClicks.toLocaleString();
       document.getElementById('statConversionVal').textContent = `${conversion}%`;
 
-      if (ratings.length > 0) {
-        const avg = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+      if (rawFeedbacks.length > 0) {
+        const total = rawFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
+        const avg = (total / rawFeedbacks.length).toFixed(2);
         document.getElementById('statAvgRatingVal').textContent = `${avg} / 5.0`;
-        document.getElementById('statRatingCountLabel').textContent = `จากผลประเมินจริง ${ratings.length} รีวิว`;
+        document.getElementById('statRatingCountLabel').textContent = `จากผลประเมินจริง ${rawFeedbacks.length.toLocaleString()} รีวิว`;
       } else {
         document.getElementById('statAvgRatingVal').textContent = 'ยังไม่มีรีวิว';
         document.getElementById('statRatingCountLabel').textContent = 'รอผู้ใช้ส่งประเมิน';
       }
-
-      // Chart
-      renderHourlyChart(stats.hourlyVisits || {});
-
-      // Reviews Table
-      renderReviewsTable(stats.ratingFeedbacks || []);
-
-      // Logs Table
-      renderLogsTable(stats.visitLogs || []);
     }
 
-    function renderHourlyChart(hourlyData) {
+    function renderHourlyChart(visits) {
       const container = document.getElementById('hourlyBarsContainer');
       const slots = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
-      const counts = slots.map(s => hourlyData[s] || 0);
+      const hourlyMap = {};
+      slots.forEach(s => { hourlyMap[s] = 0; });
+
+      visits.forEach(v => {
+        const slot = v.hourSlot || AppState.getHourSlot(getDocDate(v));
+        if (hourlyMap[slot] !== undefined) hourlyMap[slot]++;
+      });
+
+      const counts = slots.map(s => hourlyMap[s] || 0);
       const maxCount = Math.max(...counts, 5);
 
       container.innerHTML = slots.map(slot => {
-        const count = hourlyData[slot] || 0;
+        const count = hourlyMap[slot] || 0;
         const percent = Math.max(Math.round((count / maxCount) * 100), count > 0 ? 12 : 4);
-
         return `
           <div class="chart-bar-col">
             <span class="chart-bar-val">${count}</span>
@@ -246,73 +393,357 @@
       }).join('');
     }
 
+    function renderRatingOverview(feedbacks) {
+      const total = feedbacks.length;
+      const sum = feedbacks.reduce((acc, f) => acc + (Number(f.score) || 0), 0);
+      const avg = total > 0 ? (sum / total) : 0;
+
+      document.getElementById('overviewAvgNumber').textContent = total > 0 ? avg.toFixed(2) : '0.00';
+      document.getElementById('overviewTotalReviews').textContent = `จากทั้งหมด ${total.toLocaleString()} รีวิว`;
+      document.getElementById('reviewsSummaryBadge').textContent =
+        total > 0 ? `คะแนนเฉลี่ย ${avg.toFixed(2)} / 5.00 (${total} รีวิว)` : 'ยังไม่มีรีวิว';
+
+      // ดาวเฉลี่ย
+      const rounded = Math.round(avg);
+      let starsHtml = '';
+      for (let i = 1; i <= 5; i++) {
+        starsHtml += `<span style="color: ${i <= rounded ? '#eab308' : '#d1c8d6'};">★</span>`;
+      }
+      document.getElementById('overviewAvgStars').innerHTML = starsHtml;
+
+      // แจกแจงจำนวนแต่ละดาว (5 -> 1)
+      const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+      feedbacks.forEach(f => {
+        const s = Math.min(5, Math.max(1, Math.round(Number(f.score) || 0)));
+        counts[s]++;
+      });
+
+      const barsEl = document.getElementById('ratingBreakdownBars');
+      barsEl.innerHTML = [5, 4, 3, 2, 1].map(star => {
+        const c = counts[star];
+        const pct = total > 0 ? Math.round((c / total) * 100) : 0;
+        return `
+          <div class="rating-bar-row">
+            <span class="rating-bar-label">${star} ★</span>
+            <div class="rating-bar-track">
+              <div class="rating-bar-fill" style="width: ${pct}%;"></div>
+            </div>
+            <span class="rating-bar-count">${c} (${pct}%)</span>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderReviewsTable(feedbacks) {
       const tbody = document.getElementById('reviewsTbody');
       if (feedbacks.length === 0) {
         tbody.innerHTML = `
-          <tr><td colspan="4" style="text-align: center; padding: 36px; color: var(--color-text-sub);">ยังไม่มีข้อเสนอแนะจากผู้ใช้ (จะปรากฏขึ้นเมื่อผู้ใช้กด "ให้คะแนนบริการของเรา")</td></tr>
+          <tr><td colspan="5" style="text-align: center; padding: 36px; color: var(--color-text-sub);">
+            ยังไม่มีข้อเสนอแนะจากผู้ใช้ (จะแสดงอัตโนมัติเมื่อผู้ใช้ให้คะแนนบริการหรือคะแนนหนังสือ)
+          </td></tr>
         `;
         return;
       }
 
       tbody.innerHTML = feedbacks.map(f => {
         let stars = '';
+        const score = Number(f.score) || 0;
         for (let i = 1; i <= 5; i++) {
-          stars += `<span style="color: ${i <= f.score ? '#eab308' : '#d1c8d6'}; font-size: 1.1rem;">★</span>`;
+          stars += `<span style="color: ${i <= score ? '#eab308' : '#d1c8d6'}; font-size: 1.1rem;">★</span>`;
         }
-        const timeFormatted = formatTime(f.time);
+        const typeLabel = f.type === 'book'
+          ? '<span class="account-badge member">คะแนนหนังสือ</span>'
+          : '<span class="account-badge admin">ความพึงพอใจระบบ</span>';
+
+        const textDisplay = f.text
+          ? escapeHtml(f.text)
+          : '<span style="color: var(--color-text-sub); font-style: italic;">(ไม่ได้ระบุข้อความเพิ่มเติม)</span>';
 
         return `
           <tr>
             <td><div>${stars}</div></td>
-            <td style="font-size: 0.95rem; font-weight: 500;">${f.text}</td>
-            <td><span style="font-weight: 600;">${f.author || 'บุคคลทั่วไป'}</span></td>
-            <td style="font-size: 0.85rem; color: var(--color-text-sub);">${timeFormatted}</td>
+            <td>${typeLabel}</td>
+            <td style="font-size: 0.94rem; font-weight: 500;">${textDisplay}</td>
+            <td><span style="font-weight: 600;">${escapeHtml(f.author || 'ผู้ใช้ทั่วไป')}</span></td>
+            <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatDateTime(getDocDate(f))}</td>
           </tr>
         `;
       }).join('');
     }
 
-    function renderLogsTable(logs) {
+    /**
+     * รวมประวัติการเข้าชมหน้าหลักตาม Account (1 บัญชี = 1 แถว)
+     */
+    function groupVisitsByAccount(visits) {
+      const map = new Map();
+
+      visits.forEach(v => {
+        const key = v.accountKey || v.uid || 'guest_unknown';
+        const visitDate = getDocDate(v);
+
+        if (!map.has(key)) {
+          map.set(key, {
+            accountKey: key,
+            accountType: v.accountType || (v.uid ? 'member' : 'guest'),
+            displayName: v.displayName || v.username || 'ผู้เยี่ยมชมทั่วไป (Guest)',
+            username: v.username || '',
+            email: v.email || '',
+            visitCount: 1,
+            lastSource: v.source || 'เปิดหน้าหลัก (index.html)',
+            lastVisitDate: visitDate
+          });
+        } else {
+          const entry = map.get(key);
+          entry.visitCount += 1;
+          if (visitDate > entry.lastVisitDate) {
+            entry.lastVisitDate = visitDate;
+            entry.lastSource = v.source || entry.lastSource;
+            if (v.displayName) entry.displayName = v.displayName;
+          }
+        }
+      });
+
+      return Array.from(map.values()).sort((a, b) => b.lastVisitDate - a.lastVisitDate);
+    }
+
+    /**
+     * แสดงตาราง Real-time Logs ตาม Account หน้าละ 20 รายการ + ปุ่มเปลี่ยนหน้า
+     */
+    function renderAccountLogsTable() {
       const tbody = document.getElementById('logsTbody');
-      if (logs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 30px;">ไม่มีบันทึก</td></tr>`;
+      const totalBadge = document.getElementById('totalAccountsBadge');
+      const pagBar = document.getElementById('logsPaginationBar');
+      const pagInfo = document.getElementById('logsPaginationInfo');
+      const pagControls = document.getElementById('logsPaginationControls');
+
+      const totalItems = groupedAccountLogs.length;
+      if (totalBadge) {
+        totalBadge.textContent = `(ทั้งหมด ${totalItems.toLocaleString()} บัญชี)`;
+      }
+
+      if (totalItems === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 30px; color: var(--color-text-sub);">ยังไม่มีบันทึกการเข้าชมหน้าหลัก</td></tr>`;
+        pagBar.style.display = 'none';
         return;
       }
 
-      tbody.innerHTML = logs.map(l => `
-        <tr>
-          <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatTime(l.time)}</td>
-          <td><code style="background: rgba(0,0,0,0.06); padding: 3px 8px; border-radius: 6px;">${l.page || 'index.html'}</code></td>
-          <td><span class="status-badge active"><i class="fi fi-sr-check"></i> สำเร็จ</span></td>
-        </tr>
-      `).join('');
+      const totalPages = Math.ceil(totalItems / LOGS_PER_PAGE);
+      const startIdx = (currentLogsPage - 1) * LOGS_PER_PAGE;
+      const endIdx = Math.min(startIdx + LOGS_PER_PAGE, totalItems);
+      const pageSlice = groupedAccountLogs.slice(startIdx, endIdx);
+
+      tbody.innerHTML = pageSlice.map(acc => {
+        const roleBadge = acc.accountType === 'admin'
+          ? '<span class="account-badge admin">ผู้ดูแลระบบ</span>'
+          : acc.accountType === 'member'
+            ? '<span class="account-badge member">สมาชิก</span>'
+            : '<span class="account-badge guest">ผู้เยี่ยมชม</span>';
+
+        const subInfo = acc.accountType === 'guest'
+          ? `รหัสอ้างอิง: ${escapeHtml(acc.accountKey)}`
+          : [acc.username ? '@' + acc.username : '', acc.email].filter(Boolean).map(escapeHtml).join(' • ');
+
+        return `
+          <tr>
+            <td>
+              <div style="font-weight: 600;">${escapeHtml(acc.displayName)}</div>
+              <div style="font-size: 0.8rem; color: var(--color-text-sub);">${subInfo}</div>
+            </td>
+            <td>${roleBadge}</td>
+            <td><strong>${acc.visitCount.toLocaleString()}</strong> ครั้ง</td>
+            <td><code style="background: rgba(0,0,0,0.06); padding: 3px 8px; border-radius: 6px; font-size: 0.82rem;">${escapeHtml(acc.lastSource)}</code></td>
+            <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatDateTime(acc.lastVisitDate)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // แสดงข้อมูลหน้า และสร้างปุ่มเปลี่ยนหน้าเมื่อมีมากกว่า 20 รายการ (มากกว่า 1 หน้า)
+      pagBar.style.display = 'flex';
+      pagInfo.textContent = `แสดง ${startIdx + 1}–${endIdx} จากทั้งหมด ${totalItems.toLocaleString()} บัญชี (หน้า ${currentLogsPage} จาก ${totalPages} หน้า)`;
+
+      if (totalPages <= 1) {
+        pagControls.innerHTML = '';
+        return;
+      }
+
+      let btnsHtml = `
+        <button class="page-btn" onclick="goToLogsPage(${currentLogsPage - 1})" ${currentLogsPage === 1 ? 'disabled' : ''}>
+          <i class="fi fi-rr-angle-left"></i> ก่อนหน้า
+        </button>
+      `;
+
+      const pagesToShow = getPaginationNumbers(currentLogsPage, totalPages);
+      pagesToShow.forEach(p => {
+        if (p === '...') {
+          btnsHtml += `<span class="page-ellipsis">...</span>`;
+        } else {
+          btnsHtml += `
+            <button class="page-btn ${p === currentLogsPage ? 'active' : ''}" onclick="goToLogsPage(${p})">
+              ${p}
+            </button>
+          `;
+        }
+      });
+
+      btnsHtml += `
+        <button class="page-btn" onclick="goToLogsPage(${currentLogsPage + 1})" ${currentLogsPage === totalPages ? 'disabled' : ''}>
+          ถัดไป <i class="fi fi-rr-angle-right"></i>
+        </button>
+      `;
+
+      pagControls.innerHTML = btnsHtml;
     }
 
-    function formatTime(isoString) {
-      if (!isoString) return '-';
+    function getPaginationNumbers(current, total) {
+      if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+      const pages = [1];
+      if (current > 3) pages.push('...');
+      const start = Math.max(2, current - 1);
+      const end = Math.min(total - 1, current + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (current < total - 2) pages.push('...');
+      pages.push(total);
+      return pages;
+    }
+
+    function goToLogsPage(page) {
+      const totalPages = Math.max(1, Math.ceil(groupedAccountLogs.length / LOGS_PER_PAGE));
+      if (page < 1 || page > totalPages) return;
+      currentLogsPage = page;
+      renderAccountLogsTable();
+    }
+
+    /**
+     * ส่งออกรายงานสถิติรายเดือนเป็นไฟล์ CSV (UTF-8 BOM รองรับภาษาไทยใน Excel)
+     */
+    function exportMonthlyCsv() {
+      const monthInput = document.getElementById('csvExportMonth');
+      const selectedMonth = monthInput ? monthInput.value : '';
+      if (!selectedMonth) {
+        showToast('กรุณาเลือกเดือนที่ต้องการส่งออก', 'error');
+        return;
+      }
+
+      const monthVisits = rawVisits.filter(v => (v.monthKey || AppState.getMonthKey(getDocDate(v))) === selectedMonth);
+      const monthOpac = rawOpacClicks.filter(o => (o.monthKey || AppState.getMonthKey(getDocDate(o))) === selectedMonth);
+      const monthFeedbacks = rawFeedbacks.filter(f => (f.monthKey || AppState.getMonthKey(getDocDate(f))) === selectedMonth);
+      const monthAccounts = groupVisitsByAccount(monthVisits);
+
+      const totalScore = monthFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
+      const avgScore = monthFeedbacks.length > 0 ? (totalScore / monthFeedbacks.length).toFixed(2) : '0.00';
+      const conversion = monthVisits.length > 0 ? ((monthOpac.length / monthVisits.length) * 100).toFixed(1) : '0.0';
+
+      const rows = [];
+      const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+      // ส่วนที่ 1: สรุปภาพรวมประจำเดือน
+      rows.push(['รายงานสถิติการใช้งาน Quick-Pick Automated Book ประจำเดือน', selectedMonth]);
+      rows.push([]);
+      rows.push(['หัวข้อสถิติ', 'จำนวน / ค่า']);
+      rows.push(['ยอดเข้าชมหน้าหลัก / สแกน QR (ครั้ง)', monthVisits.length]);
+      rows.push(['จำนวนบัญชีผู้เข้าชมที่ไม่ซ้ำ (บัญชี)', monthAccounts.length]);
+      rows.push(['ยอดคลิกไปยังหน้า Web OPAC (ครั้ง)', monthOpac.length]);
+      rows.push(['อัตราสนใจยืม OPAC / Visit (%)', `${conversion}%`]);
+      rows.push(['จำนวนรีวิวความพึงพอใจ (รายการ)', monthFeedbacks.length]);
+      rows.push(['คะแนนความพึงพอใจเฉลี่ย (เต็ม 5)', avgScore]);
+      rows.push([]);
+
+      // ส่วนที่ 2: ช่วงเวลาที่เข้าชม (Peak Hours)
+      const slots = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
+      const slotMap = {};
+      slots.forEach(s => { slotMap[s] = 0; });
+      monthVisits.forEach(v => {
+        const s = v.hourSlot || AppState.getHourSlot(getDocDate(v));
+        if (slotMap[s] !== undefined) slotMap[s]++;
+      });
+      rows.push(['ช่วงเวลาเข้าชม (Peak Hours)', 'จำนวนครั้ง']);
+      slots.forEach(s => rows.push([s, slotMap[s]]));
+      rows.push([]);
+
+      // ส่วนที่ 3: ข้อเสนอแนะและความพึงพอใจ
+      rows.push(['ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้']);
+      rows.push(['วัน-เวลาที่ส่ง', 'ประเภท', 'คะแนนดาว', 'ผู้ประเมิน', 'ข้อความข้อเสนอแนะ']);
+      monthFeedbacks.forEach(f => {
+        rows.push([
+          formatDateTime(getDocDate(f)),
+          f.type === 'book' ? 'คะแนนหนังสือ' : 'ความพึงพอใจระบบ',
+          f.score || 0,
+          f.author || 'ผู้ใช้ทั่วไป',
+          f.text || ''
+        ]);
+      });
+      rows.push([]);
+
+      // ส่วนที่ 4: ประวัติการเข้าชมตามบัญชีผู้ใช้
+      rows.push(['ประวัติการเข้าชมตามบัญชีผู้ใช้ (Account Logs)']);
+      rows.push(['บัญชีผู้ใช้', 'Username', 'อีเมล', 'ประเภทบัญชี', 'จำนวนครั้งที่เข้าชมหน้าหลัก', 'ช่องทางล่าสุด', 'เข้าชมล่าสุดเมื่อ']);
+      monthAccounts.forEach(a => {
+        rows.push([
+          a.displayName,
+          a.username,
+          a.email,
+          a.accountType,
+          a.visitCount,
+          a.lastSource,
+          formatDateTime(a.lastVisitDate)
+        ]);
+      });
+
+      const csvContent = '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quickpick-stats-${selectedMonth}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`ส่งออกไฟล์ CSV ประจำเดือน ${selectedMonth} เรียบร้อยแล้ว`, 'success');
+    }
+
+    async function clearStatsData() {
+      if (!confirm('คุณต้องการล้างประวัติการเข้าชมและยอดคลิก OPAC ทั้งหมดใน Firebase ใช่หรือไม่? (ไม่ลบรีวิวความพึงพอใจ)')) return;
+
+      showToast('กำลังล้างข้อมูลสถิติใน Firebase...', 'info');
       try {
-        const d = new Date(isoString);
-        return d.toLocaleDateString('th-TH', {
-          year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-        });
-      } catch {
-        return isoString;
+        await deleteCollectionInBatches('visit_logs');
+        await deleteCollectionInBatches('opac_clicks');
+        currentLogsPage = 1;
+        showToast('ล้างข้อมูลสถิติการเข้าชมเรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        console.error('Clear stats error:', err);
+        showToast('ล้างข้อมูลไม่สำเร็จ: ' + (err.code || err.message), 'error');
       }
     }
 
-    function simulateVisitEvent() {
-      AppState.recordVisit();
-      showToast('จำลองบันทึกการเข้าชมเรียบร้อย', 'info');
-      loadRealStats();
+    async function deleteCollectionInBatches(collectionName) {
+      const snap = await firebaseDb.collection(collectionName).get();
+      if (snap.empty) return;
+
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const batch = firebaseDb.batch();
+        docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+      }
     }
 
-    function clearStatsData() {
-      if (confirm('คุณต้องการรีเซ็ตข้อมูลสถิติการใช้งานทั้งหมดใช่หรือไม่?')) {
-        localStorage.removeItem(AppState.STATS_STORAGE_KEY);
-        showToast('รีเซ็ตข้อมูลสถิติเรียบร้อย', 'success');
-        loadRealStats();
-      }
+    function formatDateTime(dateObj) {
+      if (!dateObj || isNaN(dateObj.getTime())) return '-';
+      return dateObj.toLocaleDateString('th-TH', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
   </script>
 </body>

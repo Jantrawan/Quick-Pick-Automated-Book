@@ -289,98 +289,197 @@ const AppState = {
    * - Real OPAC click count
    * - Real user satisfaction ratings & feedback reviews
    */
-  getStats() {
+  /**
+   * ตรวจสอบว่าเป็นหน้าหลัก (index.html หรือ root URL จากการสแกน QR) หรือไม่
+   */
+  isHomePage() {
+    const path = window.location.pathname || '';
+    const page = path.split('/').pop().toLowerCase();
+    return page === '' || page === 'index.html';
+  },
+
+  /**
+   * สร้างรหัสอ้างอิงเฉพาะเครื่องสำหรับผู้เยี่ยมชมที่ไม่ได้ล็อกอิน (Guest)
+   */
+  getGuestId() {
+    const key = 'quickpick_guest_id';
+    let guestId = localStorage.getItem(key);
+    if (!guestId) {
+      guestId = 'guest_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      localStorage.setItem(key, guestId);
+    }
+    return guestId;
+  },
+
+  getMonthKey(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}`;
+  },
+
+  getHourSlot(dateObj = new Date()) {
+    const h = dateObj.getHours();
+    if (h < 10) return '08:00';
+    if (h < 12) return '10:00';
+    if (h < 14) return '12:00';
+    if (h < 16) return '14:00';
+    if (h < 18) return '16:00';
+    if (h < 20) return '18:00';
+    return '20:00';
+  },
+
+  _visitRecorded: false,
+
+  /**
+   * บันทึกการเข้าชมหน้าหลักลง Firebase Firestore (นับเฉพาะ index.html / QR Scan)
+   */
+  async recordVisit(fbUser = null) {
+    if (!this.isHomePage() || this._visitRecorded) return;
+    this._visitRecorded = true;
+
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) return;
+
     try {
-      const s = localStorage.getItem(this.STATS_STORAGE_KEY);
-      if (s) {
-        const parsed = JSON.parse(s);
-        // Ensure structure integrity
-        if (!parsed.hourlyVisits) parsed.hourlyVisits = {};
-        if (!parsed.ratings) parsed.ratings = [];
-        if (!parsed.ratingFeedbacks) parsed.ratingFeedbacks = [];
-        return parsed;
+      const now = new Date();
+      const params = new URLSearchParams(window.location.search);
+      const qrLoc = params.get('loc') || params.get('qr') || params.get('source');
+      const sourceLabel = qrLoc ? `QR Code (${qrLoc})` : 'เปิดหน้าหลัก (index.html)';
+
+      let accountKey = this.getGuestId();
+      let accountType = 'guest';
+      let uid = null;
+      let username = 'guest';
+      let displayName = 'ผู้เยี่ยมชมทั่วไป (Guest)';
+      let email = '';
+
+      const localUser = this.getUser();
+      const activeUid = fbUser ? fbUser.uid : (localUser ? localUser.uid : null);
+
+      if (activeUid) {
+        uid = activeUid;
+        accountKey = activeUid;
+
+        if (localUser && localUser.uid === activeUid) {
+          accountType = localUser.role === 'admin' ? 'admin' : 'member';
+          username = localUser.username || 'member';
+          displayName = localUser.name || localUser.username || 'สมาชิก';
+          email = localUser.email || (fbUser ? fbUser.email || '' : '');
+        } else {
+          // ดึงข้อมูลโปรไฟล์ล่าสุดจาก Firestore หาก localStorage ยังไม่อัปเดต
+          try {
+            const snap = await firebaseDb.collection('users').doc(activeUid).get();
+            const p = snap.exists ? snap.data() : {};
+            accountType = p.role === 'admin' ? 'admin' : 'member';
+            username = p.username || (fbUser && fbUser.email ? fbUser.email.split('@')[0] : 'member');
+            displayName = p.name || (fbUser ? fbUser.displayName : '') || username;
+            email = p.email || (fbUser ? fbUser.email || '' : '');
+          } catch {
+            accountType = 'member';
+            displayName = (fbUser && (fbUser.displayName || fbUser.email)) || 'สมาชิก';
+            email = (fbUser && fbUser.email) || '';
+          }
+        }
       }
-    } catch {}
 
-    const defaultStats = {
-      visits: 1,
-      opacClicks: 0,
-      ratings: [],
-      ratingFeedbacks: [],
-      hourlyVisits: {
-        '08:00': 0,
-        '10:00': 0,
-        '12:00': 0,
-        '14:00': 0,
-        '16:00': 0,
-        '18:00': 0,
-        '20:00': 0
-      },
-      visitLogs: []
-    };
-    localStorage.setItem(this.STATS_STORAGE_KEY, JSON.stringify(defaultStats));
-    return defaultStats;
-  },
-
-  recordVisit() {
-    const stats = this.getStats();
-    stats.visits = (stats.visits || 0) + 1;
-
-    // Record real hour slot
-    const currentHour = new Date().getHours();
-    let slot = '12:00';
-    if (currentHour < 10) slot = '08:00';
-    else if (currentHour < 12) slot = '10:00';
-    else if (currentHour < 14) slot = '12:00';
-    else if (currentHour < 16) slot = '14:00';
-    else if (currentHour < 18) slot = '16:00';
-    else if (currentHour < 20) slot = '18:00';
-    else slot = '20:00';
-
-    if (!stats.hourlyVisits) stats.hourlyVisits = {};
-    stats.hourlyVisits[slot] = (stats.hourlyVisits[slot] || 0) + 1;
-
-    // Record timestamp log
-    if (!stats.visitLogs) stats.visitLogs = [];
-    stats.visitLogs.unshift({
-      time: new Date().toISOString(),
-      page: window.location.pathname.split('/').pop() || 'index.html'
-    });
-    if (stats.visitLogs.length > 50) stats.visitLogs.pop();
-
-    localStorage.setItem(this.STATS_STORAGE_KEY, JSON.stringify(stats));
-  },
-
-  recordOpacClick(bookTitle = '') {
-    const stats = this.getStats();
-    stats.opacClicks = (stats.opacClicks || 0) + 1;
-    if (!stats.opacClickLogs) stats.opacClickLogs = [];
-    stats.opacClickLogs.unshift({
-      title: bookTitle,
-      time: new Date().toISOString()
-    });
-    if (stats.opacClickLogs.length > 50) stats.opacClickLogs.pop();
-    localStorage.setItem(this.STATS_STORAGE_KEY, JSON.stringify(stats));
-  },
-
-  addRating(score, feedbackText = '') {
-    const stats = this.getStats();
-    if (!stats.ratings) stats.ratings = [];
-    stats.ratings.push(score);
-
-    if (feedbackText && feedbackText.trim()) {
-      if (!stats.ratingFeedbacks) stats.ratingFeedbacks = [];
-      const user = this.getUser();
-      stats.ratingFeedbacks.unshift({
-        id: 'fb_' + Date.now(),
-        score: score,
-        text: feedbackText.trim(),
-        author: user ? (user.name || user.username) : 'ผู้ใช้ทั่วไป',
-        time: new Date().toISOString()
+      await firebaseDb.collection('visit_logs').add({
+        accountKey,
+        accountType,
+        uid,
+        username,
+        displayName,
+        email,
+        source: sourceLabel,
+        hourSlot: this.getHourSlot(now),
+        monthKey: this.getMonthKey(now),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        createdAtIso: now.toISOString()
       });
+    } catch (err) {
+      console.error('Error recording visit to Firestore:', err);
+    }
+  },
+
+  /**
+   * บันทึกการคลิกไปยังหน้า Web OPAC ลง Firebase Firestore
+   */
+  async recordOpacClick(bookTitle = '') {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) return;
+
+    try {
+      const now = new Date();
+      const user = this.getUser();
+      await firebaseDb.collection('opac_clicks').add({
+        bookTitle: bookTitle || 'นวนิยาย',
+        uid: user ? user.uid : null,
+        displayName: user ? (user.name || user.username) : 'ผู้เยี่ยมชมทั่วไป (Guest)',
+        monthKey: this.getMonthKey(now),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        createdAtIso: now.toISOString()
+      });
+    } catch (err) {
+      console.error('Error recording OPAC click to Firestore:', err);
+    }
+  },
+
+  /**
+   * บันทึกคะแนนความพึงพอใจและข้อเสนอแนะจริงลง Firebase Firestore
+   */
+  async addRating(score, feedbackText = '', meta = {}) {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) {
+      throw new Error('FIRESTORE_UNAVAILABLE');
     }
 
-    localStorage.setItem(this.STATS_STORAGE_KEY, JSON.stringify(stats));
+    const now = new Date();
+    const user = this.getUser();
+    const numericScore = Math.min(5, Math.max(1, parseInt(score, 10) || 5));
+
+    const payload = {
+      score: numericScore,
+      text: (feedbackText || '').trim(),
+      type: meta.type || 'service', // 'service' | 'book'
+      bookId: meta.bookId || null,
+      bookTitle: meta.bookTitle || null,
+      uid: user ? user.uid : null,
+      username: user ? (user.username || null) : null,
+      author: user ? (user.name || user.username) : 'ผู้ใช้ทั่วไป',
+      monthKey: this.getMonthKey(now),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      createdAtIso: now.toISOString()
+    };
+
+    await firebaseDb.collection('feedbacks').add(payload);
+    return payload;
+  },
+
+  /**
+   * ดึงข้อมูลสถิติภาพรวมจาก Firebase Firestore (ใช้ร่วมกันใน admin.html และ admin-stats.html)
+   */
+  async fetchFirebaseStats() {
+    if (typeof firebaseDb === 'undefined' || !firebaseDb) {
+      throw new Error('FIRESTORE_UNAVAILABLE');
+    }
+
+    const [visitsSnap, opacSnap, feedbacksSnap] = await Promise.all([
+      firebaseDb.collection('visit_logs').get(),
+      firebaseDb.collection('opac_clicks').get(),
+      firebaseDb.collection('feedbacks').get()
+    ]);
+
+    const visits = visitsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const opacClicks = opacSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const feedbacks = feedbacksSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    const totalScore = feedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
+    const avgRating = feedbacks.length > 0 ? (totalScore / feedbacks.length) : 0;
+
+    return {
+      visits,
+      opacClicks,
+      feedbacks,
+      visitCount: visits.length,
+      opacCount: opacClicks.length,
+      ratingCount: feedbacks.length,
+      avgRating
+    };
   }
 };
-

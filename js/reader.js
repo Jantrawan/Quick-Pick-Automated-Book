@@ -51,18 +51,33 @@ function initBookRatingComponent() {
   });
 }
 
-function handleRateCurrentBook() {
+async function handleRateCurrentBook() {
   if (!currentBook) return;
 
+  const bookId = currentBook.book_id || currentBook.id || null;
   const bookTitle = currentBook.title || 'นวนิยาย';
-  AppState.addRating(currentBookRating, `ให้คะแนนหนังสือนวนิยาย: ${bookTitle}`);
+  const btnRate = document.getElementById('btnRateBook');
+  if (btnRate) btnRate.disabled = true;
 
-  const statusEl = document.getElementById('bookRatingStatusText');
-  if (statusEl) {
-    statusEl.innerHTML = `<span style="color: #10b981; font-weight: 600;"><i class="fi fi-sr-check"></i> บันทึกคะแนน ${currentBookRating} ดาว ให้แก่เรื่องนี้เรียบร้อยแล้ว</span>`;
+  try {
+    await AppState.addRating(currentBookRating, `ให้คะแนนหนังสือนวนิยาย: ${bookTitle}`, {
+      type: 'book',
+      bookId,
+      bookTitle
+    });
+
+    const statusEl = document.getElementById('bookRatingStatusText');
+    if (statusEl) {
+      statusEl.innerHTML = `<span style="color: #10b981; font-weight: 600;"><i class="fi fi-sr-check"></i> บันทึกคะแนน ${currentBookRating} ดาว ให้แก่เรื่องนี้เรียบร้อยแล้ว</span>`;
+    }
+
+    showToast(`ขอบคุณสำหรับการให้คะแนน ${currentBookRating} ดาว แก่เรื่อง "${bookTitle}"`, 'success');
+  } catch (err) {
+    console.error('Save book rating error:', err);
+    showToast('บันทึกคะแนนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
+  } finally {
+    if (btnRate) btnRate.disabled = false;
   }
-
-  showToast(`ขอบคุณสำหรับการให้คะแนน ${currentBookRating} ดาว แก่เรื่อง "${bookTitle}"`, 'success');
 }
 
 /**
@@ -335,12 +350,17 @@ function openRatingModal() {
     });
   }
 
-  window.submitRating = function() {
+  window.submitRating = async function() {
     const feedbackEl = document.getElementById('ratingFeedbackText');
     const feedbackText = feedbackEl ? feedbackEl.value : '';
-    AppState.addRating(selectedScore, feedbackText);
-    closeCommonModal();
-    showToast('ขอบพระคุณสำหรับคะแนนความพึงพอใจของคุณ!', 'success');
+    try {
+      await AppState.addRating(selectedScore, feedbackText, { type: 'service' });
+      closeCommonModal();
+      showToast('ขอบพระคุณสำหรับคะแนนความพึงพอใจของคุณ!', 'success');
+    } catch (err) {
+      console.error('Save service rating error:', err);
+      showToast('ส่งคะแนนความพึงพอใจไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
+    }
   };
 }
 

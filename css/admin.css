@@ -488,3 +488,188 @@
   gap: 12px;
   margin-top: 18px;
 }
+
+/* ====================================================================
+   Monthly CSV Export, Rating Overview, Account Badges & Pagination
+   ==================================================================== */
+.csv-export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.month-picker-input {
+  padding: 9px 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-card);
+  color: var(--color-text-main);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.month-picker-input:focus {
+  border-color: var(--color-purple);
+}
+
+/* Rating Overview Summary */
+.rating-overview-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(234, 179, 8, 0.04);
+}
+
+.rating-overview-score {
+  min-width: 140px;
+  text-align: center;
+}
+
+.rating-big-number {
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-text-main);
+  font-family: var(--font-heading);
+}
+
+.rating-big-stars {
+  font-size: 1.35rem;
+  letter-spacing: 2px;
+  margin: 4px 0;
+}
+
+.rating-breakdown-bars {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rating-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.rating-bar-label {
+  width: 36px;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.rating-bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.rating-bar-fill {
+  height: 100%;
+  background: #eab308;
+  border-radius: var(--radius-full);
+  transition: width 0.4s ease;
+}
+
+.rating-bar-count {
+  width: 78px;
+  text-align: right;
+  color: var(--color-text-sub);
+  font-size: 0.8rem;
+}
+
+/* Account Type Badges */
+.account-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.account-badge.admin {
+  background: var(--color-purple-light);
+  color: var(--color-purple-dark);
+}
+
+.account-badge.member {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.account-badge.guest {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+/* Pagination Bar */
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pagination-info {
+  font-size: 0.86rem;
+  color: var(--color-text-sub);
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-text-main);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: var(--transition);
+}
+
+.page-btn:hover:not(:disabled) {
+  border-color: var(--color-purple);
+  color: var(--color-purple);
+}
+
+.page-btn.active {
+  background: var(--color-purple);
+  color: #ffffff;
+  border-color: var(--color-purple);
+}
+
+.page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.page-ellipsis {
+  padding: 0 6px;
+  color: var(--color-text-sub);
+}
