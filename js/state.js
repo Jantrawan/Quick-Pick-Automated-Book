@@ -303,144 +303,240 @@ const AppState = {
     };
   },
 
-  // ====================================================================
-  // Firebase Comments (ความคิดเห็น, ตอบกลับ, ถูกใจ)
-  // ====================================================================
-
-  async getCommentsFromFirebase(bookId) {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb || !bookId) return [];
-    const snap = await firebaseDb
-      .collection('comments')
-      .where('bookId', '==', String(bookId))
-      .get();
-
-    const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    list.sort((a, b) => {
-      const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAtIso || 0).getTime();
-      const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAtIso || 0).getTime();
-      return tb - ta;
+  
+  // Firebase Authentication
+  async requireFirebaseUser() {
+    const user = await new Promise((resolve, reject) => {
+      const unsubscribe = firebaseAuth.onAuthStateChanged(
+        current => {
+          unsubscribe();
+          resolve(current);
+        },
+        reject
+      );
     });
-    return list;
+    if (!user) throw new Error('AUTH_REQUIRED');
+    return user;
   },
 
-  async addCommentToFirebase(bookId, text) {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
-    const fbUser = typeof firebaseAuth !== 'undefined' && firebaseAuth ? firebaseAuth.currentUser : null;
-    if (!fbUser) throw new Error('AUTH_REQUIRED');
+  // ข้อมูลโปรไฟล์ผู้ใช้งาน
+  async getCommentProfile(uid, fallback = {}) {
+    if (!uid) return fallback;
+    const snap = await firebaseDb.collection('users').doc(uid).get();
+    const profile = snap.exists ? snap.data() : {};
+    const authUser = firebaseAuth.currentUser?.uid === uid
+      ? firebaseAuth.currentUser : null;
+    return {
+      author: profile.name || profile.displayName || profile.username
+        || authUser?.displayName || fallback.author || 'สมาชิก',
+      avatar: profile.avatar || profile.photoURL || profile.profileImage
+        || authUser?.photoURL || fallback.avatar || null
+    };
+  },
 
-    const localUser = this.getUser();
-    const authorName = (localUser && (localUser.name || localUser.username)) || fbUser.displayName || 'สมาชิก';
+  // Firebase Comments
+  async getCommentsFromFirebase(bookId) {
+    const snap = await firebaseDb.collection('comments')
+      .where('bookId', '==', String(bookId)).get();
+    const list = snap.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    const profiles = new Map();
+    const getProfile = async item => {
+      if (!item.userId) return item;
+      if (!profiles.has(item.userId)) {
+        profiles.set(item.userId, this.getCommentProfile(item.userId, item)
+          .catch(() => null));
+      }
+      const profile = await profiles.get(item.userId);
+      return { ...item, ...(profile || {}) };
+    };
+    const items = await Promise.all(list.map(async item => {
+      const comment = await getProfile(item);
+      comment.replies = await Promise.all(
+        (Array.isArray(item.replies) ? item.replies : [])
+          .map(getProfile)
+      );
+      return comment;
+    }));
+    const time = item => item.createdAt?.toMillis?.()
+      || Date.parse(item.createdAtIso || '') || 0;
+    items.sort((a, b) => time(b) - time(a));
+    const roots = items.filter(item => !item.parentId);
+    items.filter(item => item.parentId).forEach(reply => {
+      const parent = roots.find(item => item.id === reply.parentId);
+      if (parent) parent.replies.push(reply);
+    });
+    roots.forEach(item => {
+      item.replies.sort((a, b) => time(a) - time(b));
+    });
+    return roots;
+  },
 
+  // เพิ่มความคิดเห็น
+  async addCommentToFirebase(bookId, text, parentId = null) {
+    const user = await this.requireFirebaseUser();
+    const content = String(text || '').trim();
+    if (!content || content.length > 3000) {
+      throw new Error('INVALID_COMMENT');
+    }
+    const profile = await this.getCommentProfile(user.uid);
     const payload = {
       bookId: String(bookId),
-      userId: fbUser.uid,
-      author: authorName,
-      avatar: (localUser && localUser.avatar) || fbUser.photoURL || null,
-      text: text.trim(),
+      userId: user.uid,
+      author: profile.author,
+      avatar: profile.avatar,
+      text: content,
+      parentId,
       likes: 0,
       likedBy: [],
       replies: [],
+      isSpoiler: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       createdAtIso: new Date().toISOString()
     };
-
-    const docRef = await firebaseDb.collection('comments').add(payload);
-    return { id: docRef.id, ...payload };
+    const ref = await firebaseDb.collection('comments').add(payload);
+    return { ...payload, id: ref.id };
   },
 
+  // ตอบกลับความคิดเห็น
   async addReplyToFirebase(commentId, text) {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
-    const fbUser = typeof firebaseAuth !== 'undefined' && firebaseAuth ? firebaseAuth.currentUser : null;
-    if (!fbUser) throw new Error('AUTH_REQUIRED');
-
-    const localUser = this.getUser();
-    const authorName = (localUser && (localUser.name || localUser.username)) || fbUser.displayName || 'สมาชิก';
-
-    const reply = {
-      id: 'r_' + Date.now(),
-      userId: fbUser.uid,
-      author: authorName,
-      text: text.trim(),
-      createdAtIso: new Date().toISOString()
-    };
-
-    await firebaseDb.collection('comments').doc(commentId).update({
-      replies: firebase.firestore.FieldValue.arrayUnion(reply)
-    });
-    return reply;
+    const snap = await firebaseDb.collection('comments').doc(commentId).get();
+    if (!snap.exists) throw new Error('COMMENT_NOT_FOUND');
+    const parent = snap.data();
+    return this.addCommentToFirebase(
+      parent.bookId,
+      text,
+      parent.parentId || commentId
+    );
   },
 
+  // ถูกใจและยกเลิกถูกใจ
   async toggleCommentLikeFirebase(commentId) {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
-    const fbUser = typeof firebaseAuth !== 'undefined' && firebaseAuth ? firebaseAuth.currentUser : null;
-    if (!fbUser) throw new Error('AUTH_REQUIRED');
+    const user = await this.requireFirebaseUser();
+    const ref = firebaseDb.collection('comments').doc(commentId);
+    return firebaseDb.runTransaction(async transaction => {
+      const snap = await transaction.get(ref);
+      if (!snap.exists) throw new Error('COMMENT_NOT_FOUND');
+      const data = snap.data();
+      const likedBy = Array.isArray(data.likedBy) ? data.likedBy : [];
+      const alreadyLiked = likedBy.includes(user.uid);
+      const next = alreadyLiked
+        ? likedBy.filter(uid => uid !== user.uid)
+        : [...likedBy, user.uid];
+      transaction.update(ref, {
+        likedBy: next,
+        likes: next.length
+      });
+      return { liked: !alreadyLiked, likes: next.length };
+    });
+  },
 
+  // ลบความคิดเห็น
+  async deleteCommentFromFirebase(commentId) {
+    const user = await this.requireFirebaseUser();
     const ref = firebaseDb.collection('comments').doc(commentId);
     const snap = await ref.get();
-    if (!snap.exists) return { liked: false, likes: 0 };
-
-    const data = snap.data();
-    const likedBy = Array.isArray(data.likedBy) ? data.likedBy : [];
-    const alreadyLiked = likedBy.includes(fbUser.uid);
-
-    if (alreadyLiked) {
-      const nextCount = Math.max(0, likedBy.length - 1);
-      await ref.update({
-        likedBy: firebase.firestore.FieldValue.arrayRemove(fbUser.uid),
-        likes: nextCount
-      });
-      return { liked: false, likes: nextCount };
-    } else {
-      const nextCount = likedBy.length + 1;
-      await ref.update({
-        likedBy: firebase.firestore.FieldValue.arrayUnion(fbUser.uid),
-        likes: nextCount
-      });
-      return { liked: true, likes: nextCount };
+    if (!snap.exists) throw new Error('COMMENT_NOT_FOUND');
+    if (snap.data().userId !== user.uid) {
+      const profile = await firebaseDb.collection('users').doc(user.uid).get();
+      if (profile.data()?.role !== 'admin') {
+        throw new Error('PERMISSION_DENIED');
+      }
     }
+    await ref.delete();
   },
 
-  // ====================================================================
-  // Firebase Book Ratings (คะแนนรีวิวหนังสือแต่ละเล่ม - แยกจาก feedbacks)
-  // ====================================================================
+  // รายงานความคิดเห็นและแจ้งสปอยล์
+  async reportCommentToFirebase(commentId, type, reason = '') {
+    const user = await this.requireFirebaseUser();
+    if (!['report', 'spoiler'].includes(type)) {
+      throw new Error('INVALID_REPORT_TYPE');
+    }
+    const id = `${commentId}_${user.uid}_${type}`;
+    const ref = firebaseDb.collection('comment_reports').doc(id);
+    await ref.set({
+      commentId: String(commentId),
+      reporterId: user.uid,
+      type,
+      reason: String(reason).trim().slice(0, 1000),
+      status: 'pending',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  },
 
+  // ดึงรายการสปอยล์ที่ผู้ใช้เคยแจ้ง
+  async getPersonalSpoilers() {
+    const user = firebaseAuth.currentUser;
+    if (!user) return [];
+    const snap = await firebaseDb.collection('comment_reports')
+      .where('reporterId', '==', user.uid).get();
+    return snap.docs.map(doc => doc.data())
+      .filter(item => item.type === 'spoiler' && item.status !== 'rejected')
+      .map(item => item.commentId);
+  },
+
+  // ให้คะแนนหนังสือและเปลี่ยนคะแนน
   async addBookRatingToFirebase(bookId, bookTitle, score) {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) throw new Error('FIRESTORE_UNAVAILABLE');
-    const numericScore = Math.min(5, Math.max(1, parseInt(score, 10) || 5));
-    const now = new Date();
-    const user = this.getUser();
-
-    await firebaseDb.collection('book_ratings').add({
-      bookId: String(bookId),
-      bookTitle: bookTitle || 'นวนิยาย',
-      score: numericScore,
-      uid: user ? user.uid : null,
-      username: user ? (user.username || null) : null,
-      author: user ? (user.name || user.username) : 'ผู้ใช้ทั่วไป',
-      monthKey: this.getMonthKey(now),
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      createdAtIso: now.toISOString()
+    const user = await this.requireFirebaseUser();
+    const numericScore = Number(score);
+    if (!Number.isInteger(numericScore) || numericScore < 1 || numericScore > 5) {
+      throw new Error('INVALID_SCORE');
+    }
+    const ref = firebaseDb.collection('book_ratings')
+      .doc(`${user.uid}_${String(bookId)}`);
+    await firebaseDb.runTransaction(async transaction => {
+      const snap = await transaction.get(ref);
+      if (snap.exists) {
+        transaction.update(ref, {
+          score: numericScore,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } else {
+        transaction.set(ref, {
+          userId: user.uid,
+          bookId: String(bookId),
+          bookTitle: bookTitle || 'นวนิยาย',
+          score: numericScore,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
     });
   },
 
+  // ดึงคะแนนของผู้ใช้
+  async getMyBookRating(bookId) {
+    const user = firebaseAuth.currentUser;
+    if (!user) return null;
+    const snap = await firebaseDb.collection('book_ratings')
+      .doc(`${user.uid}_${String(bookId)}`).get();
+    return snap.exists ? snap.data().score : null;
+  },
+
+  // คำนวณคะแนนเฉลี่ยจากคะแนนล่าสุดของแต่ละบัญชี
   async getBookRatingSummary(bookId) {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb || !bookId) {
-      return { average: 0, count: 0 };
-    }
-    const snap = await firebaseDb
-      .collection('book_ratings')
-      .where('bookId', '==', String(bookId))
-      .get();
-
-    if (snap.empty) return { average: 0, count: 0 };
-
-    let total = 0;
+    if (!bookId) return { average: 0, count: 0 };
+    const snap = await firebaseDb.collection('book_ratings')
+      .where('bookId', '==', String(bookId)).get();
+    const ratings = new Map();
     snap.docs.forEach(doc => {
-      total += Number(doc.data().score) || 0;
+      const data = doc.data();
+      const uid = data.userId || data.uid;
+      const score = Number(data.score);
+      if (!uid || !Number.isInteger(score) || score < 1 || score > 5) return;
+      const time = data.updatedAt?.toMillis?.()
+        || data.createdAt?.toMillis?.()
+        || Date.parse(data.createdAtIso || '') || 0;
+      const canonical = doc.id === `${uid}_${String(bookId)}`;
+      const previous = ratings.get(uid);
+      if (!previous || (canonical && !previous.canonical)
+        || (canonical === previous.canonical && time > previous.time)) {
+        ratings.set(uid, { score, time, canonical });
+      }
     });
+    const values = [...ratings.values()];
+    const total = values.reduce((sum, item) => sum + item.score, 0);
     return {
-      average: total / snap.size,
-      count: snap.size
+      average: values.length ? total / values.length : 0,
+      count: values.length
     };
   }
 };

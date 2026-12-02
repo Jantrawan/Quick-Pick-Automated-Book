@@ -1,246 +1,302 @@
+
 <!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>จัดการความคิดเห็น | Quick-Pick Automated Book</title>
-  
-  <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/admin.css">
+  <style>
+    .report-panel { margin-top: 25px; }
+    .moderation-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .moderation-actions button { cursor: pointer; font-family: inherit; padding: 6px 10px; }
+    .moderation-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .moderation-user { display: flex; align-items: center; gap: 8px; }
+    .moderation-user img { width: 30px; height: 30px; object-fit: cover; border-radius: 50%; }
+    .report-pending { color: #d97706; font-weight: 600; }
+    .report-approved { color: #16a34a; font-weight: 600; }
+    .report-rejected { color: #dc2626; font-weight: 600; }
+    .moderation-label { font-size: .78rem; color: #d97706; }
+  </style>
 </head>
 <body>
-
-  <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
-
-  <!-- Admin Comments Page Wrapper -->
   <main class="admin-wrapper">
-    <!-- Header -->
     <header class="admin-header">
       <div class="admin-title-group">
-        <h1>
-          <i class="fi fi-rr-comment-alt" style="color: var(--color-purple);"></i> จัดการความคิดเห็น (Comments Moderation)
-        </h1>
-        <p>ตรวจสอบความคิดเห็นของผู้ใช้ในแต่ละนวนิยาย ดูยอดถูกใจ และลบข้อความที่ไม่เหมาะสมออกจากระบบ</p>
+        <h1><i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น</h1>
+        <p>ตรวจสอบความคิดเห็น รายงาน และเนื้อหาสปอยล์จากผู้ใช้งาน</p>
       </div>
       <div class="admin-top-actions">
-        <a href="admin.html" class="btn-outline"><i class="fi fi-rr-arrow-left"></i> กลับหน้าหลักแอดมิน</a>
-        <a href="index.html" class="btn-yellow"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
+        <a href="admin.html" class="btn-outline">กลับหน้าหลักแอดมิน</a>
+        <a href="index.html" class="btn-yellow">ดูหน้าเว็บไซต์</a>
       </div>
     </header>
-
-    <!-- Subnav Links Bar -->
     <nav class="admin-subnav-bar">
-      <a href="admin.html" class="admin-subnav-link">
-        <i class="fi fi-rr-apps"></i> หน้าหลักผู้ดูแล
-      </a>
-      <a href="admin-books.html" class="admin-subnav-link">
-        <i class="fi fi-rr-book-alt"></i> จัดการรายการหนังสือ
-      </a>
-      <a href="admin-stats.html" class="admin-subnav-link">
-        <i class="fi fi-rr-chart-histogram"></i> สถิติการใช้งาน
-      </a>
-      <a href="admin-comments.html" class="admin-subnav-link active">
-        <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
-      </a>
+      <a href="admin.html" class="admin-subnav-link">หน้าหลักผู้ดูแล</a>
+      <a href="admin-books.html" class="admin-subnav-link">จัดการรายการหนังสือ</a>
+      <a href="admin-stats.html" class="admin-subnav-link">สถิติการใช้งาน</a>
+      <a href="admin-comments.html" class="admin-subnav-link active">จัดการความคิดเห็น</a>
     </nav>
 
-    <!-- Comments Table Container -->
-    <div class="admin-table-container">
+    <!-- ความคิดเห็นทั้งหมด -->
+    <section class="admin-table-container">
       <div class="table-toolbar">
-        <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
-          <span>ความคิดเห็นทั้งหมดในระบบ</span>
+        <div>
+          <strong>ความคิดเห็นทั้งหมดในระบบ</strong>
           <span class="status-badge active" id="commentsCountBadge">0 ข้อความ</span>
         </div>
-        <input type="text" id="commentSearchInput" placeholder="ค้นหาข้อความ, ผู้แสดงความเห็น..." class="form-input" style="max-width: 260px; padding: 8px 14px; font-size: 0.88rem;" oninput="applyCommentFilter()">
+        <input type="search" id="commentSearchInput" class="form-input"
+          placeholder="ค้นหาหนังสือ ชื่อผู้ใช้ หรือข้อความ"
+          style="max-width:280px" oninput="applyCommentFilter()">
       </div>
-
       <div class="data-table-wrapper">
         <table class="admin-data-table">
           <thead>
             <tr>
-              <th style="width: 220px;">นวนิยาย</th>
-              <th style="width: 170px;">ผู้แสดงความคิดเห็น</th>
+              <th>นวนิยาย</th>
+              <th>ผู้แสดงความคิดเห็น</th>
               <th>ข้อความความคิดเห็น</th>
-              <th style="width: 110px;">ยอดถูกใจ</th>
-              <th style="width: 130px;">การจัดการ</th>
+              <th>ถูกใจ</th>
+              <th>การจัดการ</th>
             </tr>
           </thead>
           <tbody id="adminCommentsTbody">
-            <tr>
-              <td colspan="5" style="text-align: center; padding: 40px; color: var(--color-text-sub);">
-                กำลังโหลดความคิดเห็น...
-              </td>
-            </tr>
+            <tr><td colspan="5">กำลังโหลดความคิดเห็น...</td></tr>
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
+    <!-- รายงานความคิดเห็น -->
+    <section class="admin-table-container report-panel">
+      <div class="table-toolbar">
+        <div>
+          <strong><i class="fi fi-rr-flag"></i> รายงานความคิดเห็นและสปอยล์</strong>
+          <span class="status-badge" id="reportCountBadge">0 รายงาน</span>
+        </div>
+        <select id="reportStatusFilter" class="form-input"
+          style="max-width:180px" onchange="renderReportsTable()">
+          <option value="pending">รอตรวจสอบ</option>
+          <option value="all">ทั้งหมด</option>
+          <option value="approved">อนุมัติแล้ว</option>
+          <option value="rejected">ปฏิเสธแล้ว</option>
+        </select>
+      </div>
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th>ประเภท</th>
+              <th>ผู้รายงาน</th>
+              <th>ความคิดเห็น</th>
+              <th>เหตุผล</th>
+              <th>สถานะ</th>
+              <th>การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="adminReportsTbody">
+            <tr><td colspan="6">กำลังโหลดรายงาน...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
-
-  <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
-
-  <!-- Firebase SDKs & Config -->
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-
   <script src="js/firebase-config.js"></script>
-
-  <!-- JS Separation -->
   <script src="js/books_data.js"></script>
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
   <script>
     let allCommentsFlat = [];
+    let allReports = [];
+    let adminBooks = [];
+    let unsubscribeComments = null;
+    let unsubscribeReports = null;
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;',
+      '"': '&quot;', "'": '&#39;'
+    }[c]));
 
-    document.addEventListener('DOMContentLoaded', async () => {
-      // Check admin auth
-      const user = AppState.getUser();
-      if (!user || user.role !== 'admin') {
-        window.location.href = 'admin-login.html';
-        return;
-      }
-      await loadCommentsData();
+    // ตรวจสอบสิทธิ์แอดมินจริงจาก Firebase
+    document.addEventListener('DOMContentLoaded', () => {
+      firebaseAuth.onAuthStateChanged(async user => {
+        unsubscribeComments?.();
+        unsubscribeReports?.();
+        if (!user) {
+          location.href = 'admin-login.html';
+          return;
+        }
+        try {
+          const snap = await firebaseDb.collection('users').doc(user.uid).get();
+          if (snap.data()?.role !== 'admin') {
+            location.href = 'admin-login.html';
+            return;
+          }
+          adminBooks = await BookAPI.getAllBooks().catch(() => []);
+          startModerationListeners();
+        } catch (error) {
+          console.error(error);
+          alert('ตรวจสอบสิทธิ์ไม่สำเร็จ');
+        }
+      });
     });
 
-    async function loadCommentsData() {
-      const raw = localStorage.getItem(AppState.COMMENTS_STORAGE_KEY);
-      const allComments = raw ? JSON.parse(raw) : AppState.getDefaultComments();
-
-      let books = [];
-      try {
-        books = await BookAPI.getAllBooks();
-      } catch (e) {}
-
-      allCommentsFlat = [];
-      Object.keys(allComments).forEach(bookId => {
-        const list = allComments[bookId] || [];
-        const book = books.find(b => (b.book_id || b.id) === bookId);
-        const bookTitle = book ? book.title : (bookId === 'bk001' ? 'เบญจทีรฆันดร' : bookId);
-
-        list.forEach(c => {
-          allCommentsFlat.push({
-            bookId,
-            bookTitle,
-            id: c.id,
-            author: c.author,
-            text: c.text,
-            likes: c.likes || 0,
-            timestamp: c.timestamp || 'เมื่อสักครู่'
-          });
-
-          // Also include replies if any
-          if (c.replies && c.replies.length > 0) {
-            c.replies.forEach(r => {
-              allCommentsFlat.push({
-                bookId,
-                bookTitle: `${bookTitle} (ตอบกลับ)`,
-                id: r.id,
-                parentId: c.id,
-                author: r.author,
-                text: r.text,
-                likes: 0,
-                timestamp: r.timestamp || 'เมื่อสักครู่'
-              });
-            });
-          }
-        });
-      });
-
-      renderCommentsTable(allCommentsFlat);
+    // โหลดข้อมูล Firestore แบบ Real-time
+    function startModerationListeners() {
+      unsubscribeComments = firebaseDb.collection('comments').onSnapshot(async snap => {
+        const items = snap.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+        allCommentsFlat = await Promise.all(items.map(async item => {
+          const profile = await AppState.getCommentProfile(item.userId, item).catch(() => ({}));
+          const book = adminBooks.find(b => String(b.book_id || b.id) === String(item.bookId));
+          return { ...item, ...profile, bookTitle: book?.title || item.bookId };
+        }));
+        applyCommentFilter();
+        renderReportsTable();
+      }, showLoadError);
+      unsubscribeReports = firebaseDb.collection('comment_reports').onSnapshot(async snap => {
+        allReports = await Promise.all(snap.docs.map(async doc => {
+          const item = { ...doc.data(), id: doc.id };
+          const profile = await AppState.getCommentProfile(item.reporterId).catch(() => ({}));
+          return { ...item, reporterName: profile.author || 'สมาชิก' };
+        }));
+        renderReportsTable();
+      }, showLoadError);
     }
 
-    function renderCommentsTable(items) {
-      const tbody = document.getElementById('adminCommentsTbody');
-      const badge = document.getElementById('commentsCountBadge');
-      if (badge) badge.textContent = `${items.length} ข้อความ`;
-
-      if (items.length === 0) {
-        tbody.innerHTML = `
-          <tr><td colspan="5" style="text-align: center; padding: 40px; color: var(--color-text-sub);">ไม่พบความคิดเห็นในระบบ</td></tr>
-        `;
-        return;
-      }
-
-      tbody.innerHTML = items.map(c => `
-        <tr>
-          <td>
-            <div style="font-weight: 600; font-size: 0.95rem; color: var(--color-purple-dark);">
-              <i class="fi fi-rr-book-alt"></i> ${c.bookTitle}
-            </div>
-          </td>
-          <td>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--color-purple-light); color: var(--color-purple-dark); display: flex; align-items: center; justify-content: center; font-size: 0.85rem;">
-                <i class="fi fi-rr-user"></i>
-              </div>
-              <span style="font-weight: 600;">${c.author || 'บุคคลทั่วไป'}</span>
-            </div>
-          </td>
-          <td>
-            <div style="font-size: 0.95rem; line-height: 1.5;">${c.text}</div>
-            <div style="font-size: 0.78rem; color: var(--color-text-sub); margin-top: 4px;">${c.timestamp}</div>
-          </td>
-          <td>
-            <span style="font-weight: 700; color: #e11d48; display: inline-flex; align-items: center; gap: 4px;">
-              <i class="fi fi-sr-heart"></i> ${c.likes}
-            </span>
-          </td>
-          <td>
-            <button class="action-btn action-btn-delete" style="cursor: pointer;" onclick="deleteComment('${c.bookId}', '${c.id}', '${c.parentId || ''}')" title="ลบข้อความนี้">
-              <i class="fi fi-rr-trash"></i> ลบ
-            </button>
-          </td>
-        </tr>
-      `).join('');
+    // แสดงข้อผิดพลาด
+    function showLoadError(error) {
+      console.error(error);
+      document.getElementById('adminCommentsTbody').innerHTML =
+        '<tr><td colspan="5">ไม่สามารถโหลดข้อมูลได้ กรุณาตรวจสอบสิทธิ์ Firebase</td></tr>';
+      document.getElementById('adminReportsTbody').innerHTML =
+        '<tr><td colspan="6">ไม่สามารถโหลดข้อมูลได้</td></tr>';
     }
 
+    // ค้นหาความคิดเห็น
     function applyCommentFilter() {
-      const q = (document.getElementById('commentSearchInput').value || '').toLowerCase().trim();
-      if (!q) {
-        renderCommentsTable(allCommentsFlat);
-        return;
-      }
-      const filtered = allCommentsFlat.filter(c =>
-        c.text.toLowerCase().includes(q) ||
-        c.author.toLowerCase().includes(q) ||
-        c.bookTitle.toLowerCase().includes(q)
-      );
-      renderCommentsTable(filtered);
+      const keyword = document.getElementById('commentSearchInput').value.trim().toLowerCase();
+      const items = allCommentsFlat.filter(item =>
+        [item.bookTitle, item.author, item.text].some(value =>
+          String(value || '').toLowerCase().includes(keyword)));
+      renderCommentsTable(items);
     }
 
-    function deleteComment(bookId, commentId, parentId) {
-      if (confirm('คุณต้องการลบความคิดเห็นนี้ใช่หรือไม่?')) {
-        const raw = localStorage.getItem(AppState.COMMENTS_STORAGE_KEY);
-        if (!raw) return;
-        const all = JSON.parse(raw);
+    // แสดงตารางความคิดเห็น
+    function renderCommentsTable(items) {
+      document.getElementById('commentsCountBadge').textContent = `${items.length} ข้อความ`;
+      document.getElementById('adminCommentsTbody').innerHTML = items.length
+        ? items.map(item => `
+          <tr>
+            <td>${escapeHtml(item.bookTitle)}${item.parentId ? '<small> (ตอบกลับ)</small>' : ''}</td>
+            <td><div class="moderation-user">
+              ${/^https?:\/\//i.test(item.avatar || '') || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(item.avatar || '')
+                ? `<img src="${escapeHtml(item.avatar)}" alt="โปรไฟล์">`
+                : '<i class="fi fi-rr-user"></i>'}
+              <strong>${escapeHtml(item.author)}</strong>
+            </div></td>
+            <td class="moderation-text">
+              ${item.isSpoiler ? '<div class="moderation-label">มีสปอยล์</div>' : ''}
+              ${escapeHtml(item.text)}
+            </td>
+            <td>${Array.isArray(item.likedBy) ? item.likedBy.length : 0}</td>
+            <td><div class="moderation-actions">
+              <button class="action-btn action-btn-delete"
+                data-action="delete" data-id="${escapeHtml(item.id)}">ลบ</button>
+              ${item.isSpoiler ? `<button data-action="unspoiler"
+                data-id="${escapeHtml(item.id)}">ยกเลิกสปอยล์</button>` : ''}
+            </div></td>
+          </tr>`).join('')
+        : '<tr><td colspan="5">ไม่พบความคิดเห็น</td></tr>';
+    }
 
-        if (all[bookId]) {
-          if (parentId) {
-            // Reply deletion
-            const parent = all[bookId].find(c => c.id === parentId);
-            if (parent && parent.replies) {
-              parent.replies = parent.replies.filter(r => r.id !== commentId);
-            }
-          } else {
-            // Root comment deletion
-            all[bookId] = all[bookId].filter(c => c.id !== commentId);
-          }
+    // แสดงตารางรายงาน
+    function renderReportsTable() {
+      const status = document.getElementById('reportStatusFilter').value;
+      const pending = allReports.filter(item => item.status === 'pending').length;
+      document.getElementById('reportCountBadge').textContent = `${pending} รอตรวจสอบ`;
+      const items = allReports.filter(item => status === 'all' || item.status === status);
+      const labels = { pending: 'รอตรวจสอบ', approved: 'อนุมัติแล้ว', rejected: 'ปฏิเสธแล้ว' };
+      document.getElementById('adminReportsTbody').innerHTML = items.length
+        ? items.map(item => {
+          const comment = allCommentsFlat.find(c => c.id === item.commentId);
+          return `<tr>
+            <td>${item.type === 'spoiler' ? 'แจ้งสปอยล์' : 'รายงานความคิดเห็น'}</td>
+            <td>${escapeHtml(item.reporterName)}</td>
+            <td class="moderation-text">${escapeHtml(comment?.text || 'ความคิดเห็นไม่อยู่ในระบบ')}</td>
+            <td class="moderation-text">${escapeHtml(item.reason)}</td>
+            <td class="report-${escapeHtml(item.status)}">${labels[item.status] || ''}</td>
+            <td><div class="moderation-actions">
+              ${item.status === 'pending' ? `
+                ${comment ? `<button class="btn-yellow" data-action="approve"
+                  data-id="${escapeHtml(item.id)}">
+                  ${item.type === 'spoiler' ? 'อนุมัติสปอยล์' : 'อนุมัติและลบ'}
+                </button>` : ''}
+                <button data-action="reject" data-id="${escapeHtml(item.id)}">ปฏิเสธ</button>
+              ` : '-'}
+            </div></td>
+          </tr>`;
+        }).join('')
+        : '<tr><td colspan="6">ไม่มีรายงานในสถานะนี้</td></tr>';
+    }
 
-          localStorage.setItem(AppState.COMMENTS_STORAGE_KEY, JSON.stringify(all));
-          showToast('ลบความคิดเห็นเรียบร้อยแล้ว', 'success');
-          loadCommentsData();
+    // จัดการรายงาน
+    async function resolveReport(reportId, approved) {
+      const report = allReports.find(item => item.id === reportId);
+      if (!report) return;
+      if (!confirm(approved ? 'ยืนยันการอนุมัติรายงาน?' : 'ยืนยันการปฏิเสธรายงาน?')) return;
+      const batch = firebaseDb.batch();
+      const reportRef = firebaseDb.collection('comment_reports').doc(reportId);
+      const commentRef = firebaseDb.collection('comments').doc(report.commentId);
+      if (approved) {
+        if (report.type === 'spoiler') {
+          batch.update(commentRef, { isSpoiler: true });
+        } else {
+          batch.delete(commentRef);
         }
       }
+      batch.update(reportRef, {
+        status: approved ? 'approved' : 'rejected',
+        resolvedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      await batch.commit();
     }
+
+    // การกดปุ่มจัดการ
+    document.addEventListener('click', async event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || button.disabled) return;
+      const id = button.dataset.id;
+      button.disabled = true;
+      try {
+        switch (button.dataset.action) {
+          case 'delete':
+            if (confirm('ยืนยันการลบความคิดเห็น?')) {
+              await AppState.deleteCommentFromFirebase(id);
+            }
+            break;
+          case 'unspoiler':
+            await firebaseDb.collection('comments').doc(id).update({ isSpoiler: false });
+            break;
+          case 'approve':
+            await resolveReport(id, true);
+            break;
+          case 'reject':
+            await resolveReport(id, false);
+            break;
+        }
+      } catch (error) {
+        console.error(error);
+        alert('ดำเนินการไม่สำเร็จ: ' + error.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

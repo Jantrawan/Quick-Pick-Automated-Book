@@ -346,196 +346,290 @@ function openRatingModal() {
   };
 }
 
+
+// ป้องกัน HTML Injection
 function escapeCommentHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(str ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;',
+    '"': '&quot;', "'": '&#39;'
+  }[char]));
 }
 
+// แสดงวันและเวลาของความคิดเห็น
 function formatCommentTime(item) {
-  let d = null;
-  if (item && item.createdAt && typeof item.createdAt.toDate === 'function') {
-    d = item.createdAt.toDate();
-  } else if (item && item.createdAtIso) {
-    d = new Date(item.createdAtIso);
-  }
-  if (!d || isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('th-TH', {
-    day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit'
+  const date = item.createdAt?.toDate?.()
+    || new Date(item.createdAtIso || '');
+  if (isNaN(date.getTime())) return '';
+  return date.toLocaleString('th-TH', {
+    day: 'numeric', month: 'short', year: '2-digit',
+    hour: '2-digit', minute: '2-digit'
   });
 }
 
+// รูปโปรไฟล์ความคิดเห็น
+function renderCommentAvatar(item) {
+  const avatar = String(item.avatar || '');
+  const valid = /^https?:\/\//i.test(avatar)
+    || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(avatar);
+  return `<div class="comment-avatar">
+    ${valid
+      ? `<img src="${escapeCommentHtml(avatar)}" alt="รูปโปรไฟล์" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><i class="fi fi-rr-user" hidden></i>`
+      : '<i class="fi fi-rr-user"></i>'}
+  </div>`;
+}
+
+// เมนูจัดการความคิดเห็น
+function renderCommentActions(item, uid, legacy = false) {
+  if (!uid || legacy) return '';
+  if (item.userId === uid) {
+    return `<button type="button" class="comment-action-link comment-delete-btn"
+      data-action="delete" data-id="${escapeCommentHtml(item.id)}">
+      <i class="fi fi-rr-trash"></i> ลบ
+    </button>`;
+  }
+  return `<details class="comment-more-menu">
+    <summary title="จัดการความคิดเห็น" aria-label="เมนูความคิดเห็น">⋯</summary>
+    <div class="comment-menu-dropdown">
+      <button type="button" data-action="report" data-id="${escapeCommentHtml(item.id)}">
+        <i class="fi fi-rr-flag"></i> รายงานความคิดเห็น
+      </button>
+      <button type="button" data-action="spoiler" data-id="${escapeCommentHtml(item.id)}">
+        <i class="fi fi-rr-eye-crossed"></i> ติดเครื่องหมายสปอยล์
+      </button>
+    </div>
+  </details>`;
+}
+
+// แสดงข้อความและซ่อนสปอยล์
+function renderCommentText(item, spoilers) {
+  const text = escapeCommentHtml(item.text);
+  if (item.isSpoiler || spoilers.includes(item.id)) {
+    return `<details class="comment-spoiler">
+      <summary><i class="fi fi-rr-eye-crossed"></i>
+        ความคิดเห็นนี้อาจมีสปอยล์ — กดเพื่ออ่าน
+      </summary>
+      <div class="comment-text-content">${text}</div>
+    </details>`;
+  }
+  return `<div class="comment-text-content">${text}</div>`;
+}
+
+// โหลดความคิดเห็นทั้งหมด
+let commentRenderVersion = 0;
 async function renderCommentsList(bookId) {
   const container = document.getElementById('commentsContainer');
   if (!container) return;
-
-  container.innerHTML = `
-    <div style="text-align: center; color: var(--color-text-sub); padding: 20px 0;">
-      กำลังโหลดความคิดเห็น...
-    </div>
-  `;
-
+  const version = ++commentRenderVersion;
+  container.innerHTML = '<div class="comment-empty">กำลังโหลดความคิดเห็น...</div>';
   try {
     const comments = await AppState.getCommentsFromFirebase(bookId);
-    const currentUid = (typeof firebaseAuth !== 'undefined' && firebaseAuth && firebaseAuth.currentUser)
-      ? firebaseAuth.currentUser.uid
-      : (AppState.getUser()?.uid || null);
-
-    if (comments.length === 0) {
-      container.innerHTML = `
-        <div style="text-align: center; color: var(--color-text-sub); padding: 24px 0;">
-          ยังไม่มีความคิดเห็น เป็นคนแรกที่เริ่มพูดคุยเกี่ยวกับหนังสือเล่มนี้!
-        </div>
-      `;
+    const uid = firebaseAuth.currentUser?.uid;
+    const spoilers = await AppState.getPersonalSpoilers().catch(() => []);
+    if (version !== commentRenderVersion) return;
+    if (!comments.length) {
+      container.innerHTML = '<div class="comment-empty">ยังไม่มีความคิดเห็น เป็นคนแรกที่เริ่มพูดคุยเกี่ยวกับหนังสือเล่มนี้!</div>';
       return;
     }
-
-    container.innerHTML = comments.map(c => {
-      const likedBy = Array.isArray(c.likedBy) ? c.likedBy : [];
-      const isLiked = currentUid ? likedBy.includes(currentUid) : false;
-      const likesCount = typeof c.likes === 'number' ? c.likes : likedBy.length;
-      const timeLabel = formatCommentTime(c);
-
-      return `
-      <div class="comment-row" id="comment_${c.id}">
-        <div class="comment-avatar">
-          ${c.avatar
-            ? `<img src="${escapeCommentHtml(c.avatar)}" alt="${escapeCommentHtml(c.author)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
-            : `<i class="fi fi-rr-user"></i>`}
-        </div>
+    container.innerHTML = comments.map(item => {
+      const likedBy = Array.isArray(item.likedBy) ? item.likedBy : [];
+      const liked = likedBy.includes(uid);
+      const id = escapeCommentHtml(item.id);
+      return `<div class="comment-row" id="comment_${id}">
+        ${renderCommentAvatar(item)}
         <div class="comment-body">
           <div class="comment-author-name">
-            ${escapeCommentHtml(c.author || 'สมาชิก')}
-            ${timeLabel ? `<span style="font-size: 0.75rem; font-weight: 400; color: var(--color-text-sub); margin-left: 8px;">${timeLabel}</span>` : ''}
+            ${escapeCommentHtml(item.author || 'สมาชิก')}
+            <span class="comment-time">${formatCommentTime(item)}</span>
           </div>
           <div class="comment-bubble">
-            <div>${escapeCommentHtml(c.text)}</div>
+            ${renderCommentText(item, spoilers)}
             <div class="comment-bubble-footer">
-              <button class="comment-action-link ${isLiked ? 'liked' : ''}" onclick="handleLikeComment('${bookId}', '${c.id}')" title="${isLiked ? 'คลิกเพื่อยกเลิกถูกใจ' : 'คลิกเพื่อถูกใจ'}">
-                <i class="fi ${isLiked ? 'fi-sr-heart' : 'fi-rr-heart'}"></i> ${isLiked ? 'ถูกใจแล้ว' : 'ถูกใจ'} ${likesCount}
+              <button type="button" class="comment-action-link ${liked ? 'liked' : ''}"
+                data-action="like" data-id="${id}">
+                <i class="fi ${liked ? 'fi-sr-heart' : 'fi-rr-heart'}"></i>
+                ${liked ? 'ถูกใจแล้ว' : 'ถูกใจ'} ${likedBy.length}
               </button>
-              <button class="comment-action-link" onclick="toggleReplyBox('${bookId}', '${c.id}')">
+              <button type="button" class="comment-action-link"
+                data-action="reply" data-id="${id}">
                 <i class="fi fi-rr-reply"></i> ตอบกลับ
               </button>
+              ${renderCommentActions(item, uid)}
             </div>
           </div>
-
-          ${(Array.isArray(c.replies) && c.replies.length > 0) ? c.replies.map(r => `
+          ${(item.replies || []).map(reply => `
             <div class="comment-reply-row">
               <div class="reply-body">
-                <div class="reply-author-name">${escapeCommentHtml(r.author || 'สมาชิก')}</div>
+                <div class="reply-author-name">
+                  ${escapeCommentHtml(reply.author || 'สมาชิก')}
+                  <span class="comment-time">${formatCommentTime(reply)}</span>
+                </div>
                 <div class="reply-bubble">
-                  <div>${escapeCommentHtml(r.text)}</div>
+                  ${renderCommentText(reply, spoilers)}
                   <div class="reply-bubble-footer">
-                    <span style="font-size: 0.75rem; opacity: 0.8;">${formatCommentTime(r)}</span>
-                    <button class="comment-action-link" onclick="toggleReplyBox('${bookId}', '${c.id}')">
-                      ตอบกลับ
-                    </button>
+                    <button type="button" class="comment-action-link"
+                      data-action="reply" data-id="${id}">ตอบกลับ</button>
+                    ${renderCommentActions(reply, uid, !reply.parentId)}
                   </div>
                 </div>
               </div>
-              <div class="comment-avatar" style="width: 38px; height: 38px; min-width: 38px; font-size: 1.1rem;">
-                <i class="fi fi-rr-user"></i>
-              </div>
-            </div>
-          `).join('') : ''}
-
-          <div id="replyBox_${c.id}" style="display: none; margin-top: 10px; padding-left: 20px;">
-            <div style="display: flex; gap: 8px;">
-              <input type="text" id="replyInput_${c.id}" class="form-input" placeholder="เขียนคำตอบกลับ..." style="border-radius: var(--radius-full); padding: 8px 16px;">
-              <button class="btn-yellow" style="padding: 6px 16px; font-size: 0.85rem;" onclick="submitReply('${bookId}', '${c.id}')">ส่ง</button>
-            </div>
+              ${renderCommentAvatar(reply)}
+            </div>`).join('')}
+          <div id="replyBox_${id}" class="comment-reply-form" hidden>
+            <input type="text" id="replyInput_${id}" class="form-input"
+              maxlength="3000" placeholder="เขียนคำตอบกลับ...">
+            <button type="button" class="btn-yellow"
+              data-action="submit-reply" data-id="${id}">ส่ง</button>
           </div>
         </div>
-      </div>
-    `;
+      </div>`;
     }).join('');
-  } catch (err) {
-    console.error('Load comments error:', err);
-    container.innerHTML = `
-      <div style="text-align: center; color: #ef4444; padding: 20px 0;">
-        โหลดความคิดเห็นไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ
-      </div>
-    `;
+    container.onclick = async event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || button.disabled) return;
+      const id = button.dataset.id;
+      const action = button.dataset.action;
+      button.disabled = true;
+      try {
+        if (action === 'like') await handleLikeComment(bookId, id);
+        if (action === 'reply') toggleReplyBox(bookId, id);
+        if (action === 'submit-reply') await submitReply(bookId, id);
+        if (action === 'delete') await handleDeleteComment(bookId, id);
+        if (action === 'report') await handleReportComment(bookId, id, 'report');
+        if (action === 'spoiler') await handleReportComment(bookId, id, 'spoiler');
+      } finally {
+        button.disabled = false;
+      }
+    };
+  } catch (error) {
+    console.error('Load comments:', error);
+    if (version === commentRenderVersion) {
+      container.innerHTML = '<div class="comment-empty">โหลดความคิดเห็นไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ</div>';
+    }
   }
 }
 
+// แจ้งเตือนข้อผิดพลาด
+function showCommentError(error) {
+  console.error(error);
+  const messages = {
+    AUTH_REQUIRED: 'กรุณาเข้าสู่ระบบก่อนใช้งาน',
+    PERMISSION_DENIED: 'คุณไม่มีสิทธิ์ดำเนินการ',
+    INVALID_COMMENT: 'กรุณากรอกข้อความไม่เกิน 3,000 ตัวอักษร',
+    COMMENT_NOT_FOUND: 'ไม่พบความคิดเห็นนี้'
+  };
+  showToast(messages[error.message]
+    || 'ดำเนินการไม่สำเร็จ: ' + (error.code || error.message), 'error');
+}
+
+// ส่งความคิดเห็น
+let commentSubmitting = false;
 async function handleAddComment() {
   const input = document.getElementById('commentTextInput');
-  if (!input) return;
-
+  if (!input || !currentBook || commentSubmitting) return;
   const text = input.value.trim();
-  if (!text) {
-    showToast('กรุณากรอกความคิดเห็นก่อนกดส่ง', 'error');
-    return;
-  }
-  if (!currentBook) return;
-
+  if (!text) return showToast('กรุณากรอกความคิดเห็น', 'error');
   const bookId = currentBook.book_id || currentBook.id;
+  commentSubmitting = true;
+  input.disabled = true;
   try {
     await AppState.addCommentToFirebase(bookId, text);
     input.value = '';
-    await renderCommentsList(bookId);
-    showToast('เพิ่มความคิดเห็นเรียบร้อยแล้ว', 'success');
-  } catch (err) {
-    if (err.message === 'AUTH_REQUIRED') {
-      showToast('กรุณาเข้าสู่ระบบก่อนแสดงความคิดเห็น', 'error');
-      return;
+    showToast('บันทึกความคิดเห็นเรียบร้อยแล้ว', 'success');
+    if (String(currentBook.book_id || currentBook.id) === String(bookId)) {
+      await renderCommentsList(bookId);
     }
-    console.error('Add comment error:', err);
-    showToast('ส่งความคิดเห็นไม่สำเร็จ: ' + (err.code || err.message), 'error');
+  } catch (error) {
+    showCommentError(error);
+  } finally {
+    commentSubmitting = false;
+    input.disabled = false;
   }
 }
 
+// กดถูกใจความคิดเห็น
 async function handleLikeComment(bookId, commentId) {
   try {
-    const res = await AppState.toggleCommentLikeFirebase(commentId);
+    const result = await AppState.toggleCommentLikeFirebase(commentId);
     await renderCommentsList(bookId);
-    showToast(res.liked ? 'ถูกใจความคิดเห็นแล้ว' : 'ยกเลิกการถูกใจแล้ว', res.liked ? 'success' : 'info');
-  } catch (err) {
-    if (err.message === 'AUTH_REQUIRED') {
-      showToast('กรุณาเข้าสู่ระบบก่อนกดถูกใจความคิดเห็น', 'error');
-      return;
-    }
-    console.error('Like comment error:', err);
-    showToast('ไม่สามารถกดถูกใจได้: ' + (err.code || err.message), 'error');
+    showToast(result.liked ? 'ถูกใจความคิดเห็นแล้ว' : 'ยกเลิกถูกใจแล้ว', 'success');
+  } catch (error) {
+    showCommentError(error);
   }
 }
 
+// เปิดกล่องตอบกลับ
 function toggleReplyBox(bookId, commentId) {
-  const box = document.getElementById(`replyBox_${commentId}`);
-  if (box) {
-    box.style.display = (box.style.display === 'none') ? 'block' : 'none';
-    if (box.style.display === 'block') {
-      const input = document.getElementById(`replyInput_${commentId}`);
-      if (input) input.focus();
-    }
+  if (!firebaseAuth.currentUser) {
+    return showToast('กรุณาเข้าสู่ระบบก่อนตอบกลับ', 'error');
   }
+  const box = document.getElementById(`replyBox_${commentId}`);
+  if (!box) return;
+  box.hidden = !box.hidden;
+  if (!box.hidden) document.getElementById(`replyInput_${commentId}`)?.focus();
 }
 
+// ส่งคำตอบกลับ
 async function submitReply(bookId, commentId) {
   const input = document.getElementById(`replyInput_${commentId}`);
-  if (!input) return;
-
-  const text = input.value.trim();
-  if (!text) {
-    showToast('กรุณากรอกข้อความตอบกลับ', 'error');
-    return;
+  if (!input || !input.value.trim()) {
+    return showToast('กรุณากรอกข้อความตอบกลับ', 'error');
   }
-
   try {
-    await AppState.addReplyToFirebase(commentId, text);
+    await AppState.addReplyToFirebase(commentId, input.value);
     await renderCommentsList(bookId);
     showToast('ส่งคำตอบกลับเรียบร้อยแล้ว', 'success');
-  } catch (err) {
-    if (err.message === 'AUTH_REQUIRED') {
-      showToast('กรุณาเข้าสู่ระบบก่อนตอบกลับความคิดเห็น', 'error');
-      return;
-    }
-    console.error('Submit reply error:', err);
-    showToast('ส่งคำตอบกลับไม่สำเร็จ: ' + (err.code || err.message), 'error');
+  } catch (error) {
+    showCommentError(error);
   }
 }
+
+// ลบความคิดเห็นของตัวเอง
+async function handleDeleteComment(bookId, commentId) {
+  if (!confirm('คุณต้องการลบความคิดเห็นนี้หรือไม่?')) return;
+  try {
+    await AppState.deleteCommentFromFirebase(commentId);
+    await renderCommentsList(bookId);
+    showToast('ลบความคิดเห็นเรียบร้อยแล้ว', 'success');
+  } catch (error) {
+    showCommentError(error);
+  }
+}
+
+// รายงานความคิดเห็นและสปอยล์
+async function handleReportComment(bookId, commentId, type) {
+  try {
+    await AppState.requireFirebaseUser();
+    let reason = '';
+    if (type === 'report') {
+      reason = prompt('กรุณาระบุเหตุผลในการรายงานความคิดเห็น');
+      if (reason === null) return;
+      if (!reason.trim()) return showToast('กรุณาระบุเหตุผล', 'error');
+    } else {
+      if (!confirm('ต้องการติดเครื่องหมายสปอยล์ให้ความคิดเห็นนี้หรือไม่?')) return;
+      reason = 'ความคิดเห็นมีเนื้อหาสปอยล์';
+    }
+    await AppState.reportCommentToFirebase(commentId, type, reason);
+    await renderCommentsList(bookId);
+    showToast(type === 'spoiler'
+      ? 'ซ่อนสปอยล์และส่งให้แอดมินตรวจสอบแล้ว'
+      : 'ส่งรายงานให้แอดมินเรียบร้อยแล้ว', 'success');
+  } catch (error) {
+    showCommentError(error);
+  }
+}
+
+// โหลดความคิดเห็นใหม่เมื่อสถานะบัญชีเปลี่ยน
+document.addEventListener('DOMContentLoaded', () => {
+  firebaseAuth.onAuthStateChanged(() => {
+    if (currentBook) {
+      renderCommentsList(currentBook.book_id || currentBook.id);
+    }
+  });
+});
+
+// ปิดเมนูจุดสามจุดเมื่อคลิกด้านนอก
+document.addEventListener('click', event => {
+  document.querySelectorAll('.comment-more-menu[open]').forEach(menu => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+});
