@@ -1,148 +1,471 @@
+
 <!DOCTYPE html>
 <html lang="th" data-theme="light">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Quick-Pick Automated Book | ระบบบริการแนะนำหนังสือนวนิยายอัตโนมัติ</title>
-  
-  <!-- CSS Separation -->
+
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/home.css">
+
+  <!-- Flaticon Uicons -->
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.6.0/uicons-regular-rounded/css/uicons-regular-rounded.css">
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.6.0/uicons-solid-rounded/css/uicons-solid-rounded.css">
+
 </head>
+
 <body>
 
-  <!-- Dynamic Header & Navbar -->
+  <!-- =========================================
+       Dynamic Header & Navbar
+       ========================================= -->
+
   <nav class="navbar" id="mainNavbar"></nav>
 
-  <!-- Hero Section -->
+
+  <!-- =========================================
+       Hero Section
+       ========================================= -->
+
   <header class="hero-banner">
+
     <div class="hero-badge">
-      <i class="fi fi-rr-sparkles"></i> ตู้แนะนำหนังสือนวนิยายอัตโนมัติในห้องสมุด
+
+      <i class="fi fi-rr-sparkles"></i>
+
+      ตู้แนะนำหนังสือนวนิยายอัตโนมัติในห้องสมุด
+
     </div>
+
     <h1 class="hero-title">
+
       มีเวลาน้อย ก็สุ่มอ่านนิยายที่ถูกใจได้ใน 1 - 5 นาที
+
     </h1>
+
     <p class="hero-subtitle">
-      โครงการส่งเสริมการอ่านเชิงรุก สำนักหอสมุด มหาวิทยาลัยบูรพา คัดสรรตัวอย่างนิยายคุณภาพ พร้อมนำคุณไปยืมเล่มเต็มใน Web OPAC ได้ทันที
+
+      โครงการส่งเสริมการอ่านเชิงรุก สำนักหอสมุด มหาวิทยาลัยบูรพา
+      คัดสรรตัวอย่างนิยายคุณภาพ พร้อมนำคุณไปยืมเล่มเต็มใน Web OPAC ได้ทันที
+
     </p>
+
     <div class="hero-cta-group">
+
       <a href="#timePickerSection" class="btn-yellow">
-        <i class="fi fi-rr-play-alt"></i> เริ่มต้นสุ่มอ่านทันที
+
+        <i class="fi fi-rr-play-alt"></i>
+
+        เริ่มต้นสุ่มอ่านทันที
+
       </a>
-      <button class="btn-purple" onclick="openQrCodeModal()">
-        <i class="fi fi-rr-qrcode"></i> แสดง QR Code
+
+      <button
+        type="button"
+        class="btn-purple"
+        onclick="openQrCodeModal()">
+
+        <i class="fi fi-rr-qrcode"></i>
+
+        แสดง QR Code
+
       </button>
+
     </div>
+
   </header>
 
-  <!-- Time Picker Section (1 นาที, 3 นาที, 5 นาที) -->
+
+  <!-- =========================================
+       Time Picker Section
+       ========================================= -->
+
   <section class="time-picker-section" id="timePickerSection">
+
     <div class="section-header-row">
+
       <h2 class="section-title">
-        <i class="fi fi-rr-hourglass-end"></i> เลือกระยะเวลาในการอ่านของคุณ
+
+        <i class="fi fi-rr-hourglass-end"></i>
+
+        เลือกระยะเวลาในการอ่านของคุณ
+
       </h2>
+
     </div>
+
+
     <div class="time-cards-grid">
+
+
       <!-- 1 Minute -->
-      <div class="time-card" onclick="window.location.href='reader.html?time=1'">
-        <span class="time-card-badge">เร่งด่วน</span>
+
+      <div
+        class="time-card"
+        onclick="window.location.href='reader.html?time=1'">
+
+        <span class="time-card-badge">
+
+          เร่งด่วน
+
+        </span>
+
         <div class="time-card-icon">
+
           <i class="fi fi-rr-bolt"></i>
+
         </div>
-        <h3 class="time-card-title">1 นาที</h3>
+
+        <h3 class="time-card-title">
+
+          1 นาที
+
+        </h3>
+
         <p class="time-card-desc">
-          สรุปคำโปรยและไฮไลต์สำคัญ เหมาะสำหรับคนมีเวลาจำกัดหรือรอรถ
+
+          สรุปคำโปรยและไฮไลต์สำคัญ
+          เหมาะสำหรับคนมีเวลาจำกัดหรือรอรถ
+
         </p>
-        <button class="btn-yellow time-card-btn">
+
+        <button type="button" class="btn-yellow time-card-btn">
+
           สุ่มอ่าน 1 นาที
+
         </button>
+
       </div>
+
 
       <!-- 3 Minutes -->
-      <div class="time-card" onclick="window.location.href='reader.html?time=3'">
-        <span class="time-card-badge" style="background:#d983f2; color:#fff;">ยอดนิยม</span>
+
+      <div
+        class="time-card"
+        onclick="window.location.href='reader.html?time=3'">
+
+        <span class="time-card-badge popular-badge">
+
+          ยอดนิยม
+
+        </span>
+
         <div class="time-card-icon">
+
           <i class="fi fi-rr-coffee"></i>
+
         </div>
-        <h3 class="time-card-title">3 นาที</h3>
+
+        <h3 class="time-card-title">
+
+          3 นาที
+
+        </h3>
+
         <p class="time-card-desc">
-          ดื่มด่ำกับบทเกริ่นนำและบรรยากาศเรื่อง พักสายตาระหว่างช่วงพักเบรก
+
+          ดื่มด่ำกับบทเกริ่นนำและบรรยากาศเรื่อง
+          พักสายตาระหว่างช่วงพักเบรก
+
         </p>
-        <button class="btn-yellow time-card-btn">
+
+        <button type="button" class="btn-yellow time-card-btn">
+
           สุ่มอ่าน 3 นาที
+
         </button>
+
       </div>
+
 
       <!-- 5 Minutes -->
-      <div class="time-card" onclick="window.location.href='reader.html?time=5'">
-        <span class="time-card-badge">เจาะลึก</span>
+
+      <div
+        class="time-card"
+        onclick="window.location.href='reader.html?time=5'">
+
+        <span class="time-card-badge">
+
+          เจาะลึก
+
+        </span>
+
         <div class="time-card-icon">
+
           <i class="fi fi-rr-book-open-cover"></i>
+
         </div>
-        <h3 class="time-card-title">5 นาที</h3>
+
+        <h3 class="time-card-title">
+
+          5 นาที
+
+        </h3>
+
         <p class="time-card-desc">
-          เนื้อหาตัวอย่างฉบับเต็ม สัมผัสสำนวนและจุดหักมุมของเรื่องราวก่อนตัดสินใจยืม
+
+          เนื้อหาตัวอย่างฉบับเต็ม
+          สัมผัสสำนวนและจุดหักมุมของเรื่องราวก่อนตัดสินใจยืม
+
         </p>
-        <button class="btn-yellow time-card-btn">
+
+        <button type="button" class="btn-yellow time-card-btn">
+
           สุ่มอ่าน 5 นาที
-        </button>
-      </div>
-    </div>
-  </section>
 
-  <!-- Categories & Filter Section -->
-  <section class="categories-filter-wrapper">
-    <div class="section-header-row">
-      <h2 class="section-title">
-        <i class="fi fi-rr-books"></i> คลังนวนิยายทั้งหมดในห้องสมุด
-      </h2>
-    </div>
-    
-    <div class="search-and-filter-bar">
-      <!-- Search Input -->
-      <div class="search-input-wrapper">
-        <i class="fi fi-rr-search"></i>
-        <input type="text" id="bookSearchInput" class="search-input" placeholder="ค้นหาชื่อหนังสือนวนิยาย, ผู้แต่ง หรือเลขเรียกหนังสือ...">
+        </button>
+
       </div>
 
-      <!-- Category Filter Chips -->
-      <div class="category-chips-row">
-        <button class="category-chip active" data-category="all">
-          <i class="fi fi-rr-apps"></i> ทั้งหมด
-        </button>
-        <button class="category-chip" data-category="recommended">
-          <i class="fi fi-rr-star"></i> นิยายแนะนำ
-        </button>
-        <button class="category-chip" data-category="สืบสวนสอบสวน">
-          <i class="fi fi-rr-search-alt"></i> สืบสวนสอบสวน
-        </button>
-        <button class="category-chip" data-category="อบอุ่นหัวใจ">
-          <i class="fi fi-rr-smile"></i> อบอุ่นหัวใจ
-        </button>
-        <button class="category-chip" data-category="แฟนตาซี">
-          <i class="fi fi-rr-magic-wand"></i> แฟนตาซี
-        </button>
-        <button class="category-chip" data-category="สะท้อนสังคม">
-          <i class="fi fi-rr-users-alt"></i> สะท้อนสังคม
-        </button>
-        <button class="category-chip" data-category="อิงประวัติศาสตร์">
-          <i class="fi fi-rr-landmark"></i> อิงประวัติศาสตร์
-        </button>
+    </div>
+
+  </section>
+
+
+  <!-- =========================================
+       Book Catalog
+       ========================================= -->
+
+  <main id="bookCatalog" class="book-catalog">
+
+
+    <!-- Categories & Search -->
+
+    <section class="categories-filter-wrapper">
+
+      <div class="section-header-row">
+
+        <h2 class="section-title">
+
+          <i class="fi fi-rr-books"></i>
+
+          คลังนวนิยายทั้งหมดในห้องสมุด
+
+        </h2>
+
       </div>
-    </div>
-  </section>
 
-  <!-- Books Grid -->
-  <section class="books-section">
-    <div class="books-grid" id="booksGrid">
-      <!-- Injected by home.js -->
-    </div>
-  </section>
 
-  <!-- Dynamic Footer (Matching ระบบอ่านหนังสือ.pdf) -->
+      <div class="search-and-filter-bar">
+
+
+        <!-- Search Input -->
+
+        <div class="search-input-wrapper">
+
+          <span class="search-input-icon" aria-hidden="true">
+
+            <i class="fi fi-rr-search"></i>
+
+          </span>
+
+          <input
+            type="text"
+            id="bookSearchInput"
+            class="search-input"
+            placeholder="ค้นหาชื่อหนังสือนวนิยาย, ผู้แต่ง หรือเลขเรียกหนังสือ..."
+            aria-label="ค้นหานวนิยาย"
+            autocomplete="off">
+
+        </div>
+
+
+        <!-- Category Chips -->
+
+        <div class="category-chips-row">
+
+
+          <!-- All Books -->
+
+          <button
+            type="button"
+            class="category-chip active"
+            data-category="all"
+            aria-pressed="true">
+
+            <i class="fi fi-rr-apps"></i>
+
+            ทั้งหมด
+
+          </button>
+
+
+          <!-- Recommended -->
+
+          <button
+            type="button"
+            class="category-chip"
+            data-category="recommended"
+            aria-pressed="false">
+
+            <i class="fi fi-rr-star"></i>
+
+            นิยายแนะนำ
+
+          </button>
+
+
+          <!-- Mystery -->
+
+          <button
+            type="button"
+            class="category-chip"
+            data-category="สืบสวนสอบสวน"
+            aria-pressed="false">
+
+            <i class="fi fi-rr-search-alt"></i>
+
+            สืบสวนสอบสวน
+
+          </button>
+
+
+          <!-- Feel Good -->
+
+          <button
+            type="button"
+            class="category-chip"
+            data-category="อบอุ่นหัวใจ"
+            aria-pressed="false">
+
+            <i class="fi fi-rr-smile"></i>
+
+            อบอุ่นหัวใจ
+
+          </button>
+
+
+          <!-- Fantasy -->
+
+          <button
+            type="button"
+            class="category-chip"
+            data-category="แฟนตาซี"
+            aria-pressed="false">
+
+            <i class="fi fi-rr-magic-wand"></i>
+
+            แฟนตาซี
+
+          </button>
+
+
+          <!-- Social Fiction -->
+
+          <button
+            type="button"
+            class="category-chip"
+            data-category="สะท้อนสังคม"
+            aria-pressed="false">
+
+            <i class="fi fi-rr-users-alt"></i>
+
+            สะท้อนสังคม
+
+          </button>
+
+
+          <!-- Historical Fiction -->
+
+          <button
+            type="button"
+            class="category-chip"
+            data-category="อิงประวัติศาสตร์"
+            aria-pressed="false">
+
+            <i class="fi fi-rr-scroll"></i>
+
+            อิงประวัติศาสตร์
+
+          </button>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- =========================================
+         Books Section
+         ========================================= -->
+
+    <section class="books-section">
+
+
+      <!-- Books Count -->
+
+      <div class="books-toolbar">
+
+        <p
+          id="booksCount"
+          class="books-count"
+          aria-live="polite">
+
+          กำลังโหลดรายการหนังสือ...
+
+        </p>
+
+      </div>
+
+
+      <!-- Books Grid -->
+
+      <div
+        class="books-grid"
+        id="booksGrid"
+        aria-busy="true">
+
+        <!-- Initial Loading State -->
+
+        <div class="books-message" role="status">
+
+          <span
+            class="books-loading-spinner"
+            aria-hidden="true">
+          </span>
+
+          <p>
+
+            กำลังเชื่อมต่อฐานข้อมูล Google Sheets...
+
+          </p>
+
+        </div>
+
+      </div>
+
+
+      <!-- Pagination -->
+
+      <nav
+        class="books-pagination"
+        id="booksPagination"
+        aria-label="เปลี่ยนหน้ารายการหนังสือ"
+        hidden>
+
+        <!-- Generated by home.js -->
+
+      </nav>
+
+    </section>
+
+  </main>
+
+
+  <!-- =========================================
+       Dynamic Footer
+       ========================================= -->
+
   <footer class="site-footer" id="mainFooter"></footer>
 
-  <!-- Firebase SDKs & Config -->
+
+  <!-- =========================================
+       Firebase SDK
+       ========================================= -->
 
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 
@@ -152,11 +475,21 @@
 
   <script src="js/firebase-config.js"></script>
 
-  <!-- JS Separation -->
+
+  <!-- =========================================
+       Application JavaScript
+       ========================================= -->
+
   <script src="js/books_data.js"></script>
+
   <script src="js/api.js"></script>
+
   <script src="js/state.js"></script>
+
   <script src="js/common.js"></script>
+
   <script src="js/home.js"></script>
+
 </body>
+
 </html>
