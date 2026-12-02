@@ -146,12 +146,15 @@ function renderBookRows(books) {
   return books.map(book => {
     const bookId = book.book_id || book.id;
     const isActive = (book.status === 'active' || book.status === true || !book.status);
+    const coverSrc = typeof resolveBookCoverUrl === 'function'
+      ? resolveBookCoverUrl(book.cover_url)
+      : (book.cover_url || 'assets/logo.png');
 
     return `
       <tr id="book_row_${bookId}">
         <td>
           <div class="book-cell-info">
-            <img src="${book.cover_url || 'assets/logo.png'}" class="book-cell-cover" onerror="this.src='assets/logo.png';">
+            <img src="${coverSrc}" referrerpolicy="no-referrer" class="book-cell-cover" onerror="this.onerror=null; this.src='assets/logo.png';">
             <div>
               <div style="font-weight: 600;">${book.title}</div>
               <div style="font-size: 0.82rem; color: var(--color-text-sub);">${book.author || '-'}</div>
@@ -528,4 +531,3 @@ function deleteCommentAction(bookId, commentId) {
     }
   }
 }
-

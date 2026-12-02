@@ -80,11 +80,14 @@ function renderBooks() {
   grid.innerHTML = filtered.map(book => {
     const bookId = book.book_id || book.id;
     const isFav = AppState.isFavorite(bookId);
+    const coverSrc = typeof resolveBookCoverUrl === 'function'
+      ? resolveBookCoverUrl(book.cover_url)
+      : (book.cover_url || 'assets/logo.png');
 
     return `
       <div class="book-item-card">
         <div class="book-item-cover">
-          <img src="${book.cover_url || 'assets/logo.png'}" alt="${book.title}" loading="lazy" onerror="this.onerror=null; this.src='assets/logo.png';">
+          <img src="${coverSrc}" alt="${book.title}" referrerpolicy="no-referrer" loading="lazy" onerror="this.onerror=null; this.src='assets/logo.png';">
           <span class="book-item-badge"><i class="fi fi-rr-bookmark"></i> ${book.genre || 'นวนิยาย'}</span>
           <span class="book-item-badge badge-time"><i class="fi fi-rr-clock"></i> ${book.read_time || '1'} นาที</span>
         </div>

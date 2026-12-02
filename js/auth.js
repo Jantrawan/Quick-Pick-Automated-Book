@@ -18,7 +18,7 @@ async function syncUser(fbUser) {
   if (!username) {
     let baseName = (fbUser.displayName || (fbUser.email || 'member').split('@')[0])
       .trim()
-      .replace(/[@#$%^&*()+=\[\]{};':"\\|,<>\/?]/g, '');
+      .replace(/[@#$%^&*()+=\[\]{};':"\\|,.<>\/?]/g, '');
     if (!baseName || baseName.toLowerCase() === 'admin') baseName = 'member';
 
     username = baseName;
@@ -94,6 +94,132 @@ function switchAuthTab(tab) {
     registerForm.style.display = 'block';
     tabLogin.classList.remove('active');
     tabRegister.classList.add('active');
+  }
+}
+
+/**
+ * Toggle password visibility (Eye icon)
+ */
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+
+  const icon = btn.querySelector('i');
+  if (icon) {
+    icon.className = isHidden ? 'fi fi-rr-eye-crossed' : 'fi fi-rr-eye';
+  }
+  btn.setAttribute('aria-label', isHidden ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+}
+
+/**
+ * Live check for Register password & confirm password match
+ */
+function checkRegisterPasswordMatch() {
+  const pass = document.getElementById('regPassword')?.value || '';
+  const confirmPass = document.getElementById('regConfirmPassword')?.value || '';
+  const msgEl = document.getElementById('regPasswordMatchMsg');
+  if (!msgEl) return;
+
+  if (!confirmPass) {
+    msgEl.textContent = '';
+    msgEl.className = 'password-match-msg';
+    return;
+  }
+
+  if (pass !== confirmPass) {
+    msgEl.innerHTML = '<i class="fi fi-rr-cross-circle"></i> รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน';
+    msgEl.className = 'password-match-msg error';
+  } else {
+    msgEl.innerHTML = '<i class="fi fi-rr-check-circle"></i> รหัสผ่านตรงกันแล้ว';
+    msgEl.className = 'password-match-msg success';
+  }
+}
+
+/**
+ * Open Forgot Password Modal (Firebase Password Reset)
+ */
+function openForgotPasswordModal() {
+  const root = document.getElementById('commonModalRoot');
+  if (!root) return;
+
+  const prefillValue = (document.getElementById('loginUsername')?.value || '').trim();
+
+  root.innerHTML = `
+    <div class="modal-backdrop show">
+      <div class="modal-card" style="max-width: 440px;">
+        <button class="modal-close-btn" onclick="closeCommonModal()"><i class="fi fi-rr-cross"></i></button>
+        <h2 style="margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+          <i class="fi fi-rr-key" style="color: var(--color-purple);"></i> ลืมรหัสผ่าน
+        </h2>
+        <p style="color: var(--color-text-sub); font-size: 0.9rem; margin-bottom: 20px;">
+          กรอกอีเมลหรือชื่อผู้ใช้ (Username) ที่ลงทะเบียนไว้ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปยังอีเมลของคุณ
+        </p>
+        <form id="forgotPasswordForm" onsubmit="handleForgotPasswordSubmit(event)">
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label class="form-label"><i class="fi fi-rr-envelope"></i> อีเมล หรือ ชื่อผู้ใช้</label>
+            <input type="text" id="forgotPasswordInput" class="form-input" placeholder="เช่น student@buu.ac.th หรือ username" value="${prefillValue.replace(/"/g, '&quot;')}" required autofocus>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn-outline" onclick="closeCommonModal()">ยกเลิก</button>
+            <button type="submit" id="btnSendResetEmail" class="btn-yellow">ส่งลิงก์รีเซ็ตรหัสผ่าน</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Handle Forgot Password submission via Firebase Auth
+ */
+async function handleForgotPasswordSubmit(e) {
+  e.preventDefault();
+  if (!firebaseAuth || !firebaseDb) {
+    showToast('Firebase ยังไม่พร้อม', 'error');
+    return;
+  }
+
+  const inputEl = document.getElementById('forgotPasswordInput');
+  const submitBtn = document.getElementById('btnSendResetEmail');
+  const input = (inputEl?.value || '').trim();
+
+  if (!input) {
+    showToast('กรุณากรอกอีเมลหรือชื่อผู้ใช้', 'error');
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'กำลังส่ง...';
+  }
+
+  try {
+    const email = await resolveEmailFromUsername(input);
+    if (!email) {
+      showToast('ไม่พบชื่อผู้ใช้หรืออีเมลนี้ในระบบ', 'error');
+      return;
+    }
+
+    await firebaseAuth.sendPasswordResetEmail(email);
+    closeCommonModal();
+    showToast(`ส่งลิงก์รีเซ็ตรหัสผ่านไปยัง ${email} แล้ว กรุณาตรวจสอบอีเมล (รวมถึงกล่องจดหมายขยะ)`, 'success');
+  } catch (err) {
+    console.error('Password reset error:', err);
+    const messages = {
+      'auth/invalid-email': 'รูปแบบอีเมลไม่ถูกต้อง',
+      'auth/user-not-found': 'ไม่พบบัญชีผู้ใช้ที่ใช้อีเมลนี้',
+      'auth/too-many-requests': 'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+      'permission-denied': 'Firestore ไม่อนุญาตให้ค้นหาชื่อผู้ใช้ กรุณากรอกเป็นอีเมลแทน'
+    };
+    showToast(messages[err.code] || 'ส่งลิงก์รีเซ็ตรหัสผ่านไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'ส่งลิงก์รีเซ็ตรหัสผ่าน';
+    }
   }
 }
 
@@ -186,10 +312,24 @@ async function handleRegisterSubmit(e) {
   const username = document.getElementById('regUsername').value.trim();
   const email = document.getElementById('regEmail').value.trim().toLowerCase();
   const pass = document.getElementById('regPassword').value;
-  if (!username || username.includes('@') || username.toLowerCase() === 'admin' || pass.length < 6) {
-    showToast('กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่าน', 'error');
+  const confirmPass = document.getElementById('regConfirmPassword').value;
+
+  if (!username || username.includes('@') || username.toLowerCase() === 'admin') {
+    showToast('ชื่อผู้ใช้ไม่ถูกต้อง (ห้ามมีเครื่องหมาย @ และห้ามใช้คำว่า admin)', 'error');
     return;
   }
+
+  if (pass.length < 6) {
+    showToast('กรุณาตั้งรหัสผ่านให้มีความยาวอย่างน้อย 6 ตัวอักษร', 'error');
+    return;
+  }
+
+  if (pass !== confirmPass) {
+    showToast('รหัสผ่านและการยืนยันรหัสผ่านไม่ตรงกัน', 'error');
+    checkRegisterPasswordMatch();
+    return;
+  }
+
   await runAuth(async () => {
     if (await resolveEmailFromUsername(username)) {
       showToast('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว', 'error');

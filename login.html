@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>เข้าสู่ระบบและสมัครสมาชิก | Quick-Pick Automated Book</title>
-  
+
   <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <style>
@@ -28,11 +28,11 @@
     }
 
     .auth-logo-img {
-      height: 80px;
-      max-height: 85px;
+      height: 125px;
+      max-height: 135px;
       width: auto;
       object-fit: contain;
-      margin-bottom: 12px;
+      margin-bottom: 8px;
       filter: drop-shadow(0 2px 6px rgba(0,0,0,0.08));
     }
 
@@ -58,6 +58,95 @@
     .auth-tab-btn.active {
       color: var(--color-purple);
       border-bottom-color: var(--color-purple);
+    }
+
+    /* Password Field with Eye Toggle */
+    .password-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-input-wrapper .form-input {
+      padding-right: 44px;
+    }
+
+    .password-toggle-btn {
+      position: absolute;
+      right: 12px;
+      background: transparent;
+      border: none;
+      color: var(--color-text-sub);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      font-size: 1.1rem;
+      transition: var(--transition);
+    }
+
+    .password-toggle-btn:hover {
+      color: var(--color-purple);
+    }
+
+    /* Forgot Password Link */
+    .forgot-password-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+
+    .forgot-password-link {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: var(--color-purple);
+      font-family: var(--font-body);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .forgot-password-link:hover {
+      text-decoration: underline;
+      color: var(--color-purple-dark);
+    }
+
+    /* Password Hint & Match Validation */
+    .password-hint {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: var(--color-text-sub);
+    }
+
+    .password-hint i {
+      margin-top: 2px;
+      color: var(--color-purple);
+      flex-shrink: 0;
+    }
+
+    .password-match-msg {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      min-height: 18px;
+    }
+
+    .password-match-msg.error {
+      color: #ef4444;
+    }
+
+    .password-match-msg.success {
+      color: #10b981;
     }
 
     .social-divider {
@@ -141,7 +230,15 @@
         </div>
         <div class="form-group" style="margin-bottom: 22px;">
           <label class="form-label"><i class="fi fi-rr-lock"></i> รหัสผ่าน (Password)</label>
-          <input type="password" id="loginPassword" class="form-input" placeholder="กรอกรหัสผ่านของคุณ" required>
+          <div class="password-input-wrapper">
+            <input type="password" id="loginPassword" class="form-input" placeholder="กรอกรหัสผ่านของคุณ" required>
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">
+              <i class="fi fi-rr-eye"></i>
+            </button>
+          </div>
+          <div class="forgot-password-row">
+            <button type="button" class="forgot-password-link" onclick="openForgotPasswordModal()">ลืมรหัสผ่าน?</button>
+          </div>
         </div>
         <button type="submit" class="btn-yellow" style="width: 100%;">เข้าสู่ระบบสมาชิก</button>
       </form>
@@ -156,9 +253,28 @@
           <label class="form-label"><i class="fi fi-rr-envelope"></i> อีเมล (Email)</label>
           <input type="email" id="regEmail" class="form-input" placeholder="เช่น student@buu.ac.th" required>
         </div>
-        <div class="form-group" style="margin-bottom: 22px;">
+        <div class="form-group" style="margin-bottom: 16px;">
           <label class="form-label"><i class="fi fi-rr-lock"></i> รหัสผ่าน (Password)</label>
-          <input type="password" id="regPassword" class="form-input" placeholder="กำหนดรหัสผ่านของคุณ" required>
+          <div class="password-input-wrapper">
+            <input type="password" id="regPassword" class="form-input" placeholder="กำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร" minlength="6" oninput="checkRegisterPasswordMatch()" required>
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('regPassword', this)" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">
+              <i class="fi fi-rr-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 22px;">
+          <label class="form-label"><i class="fi fi-rr-lock"></i> ยืนยันรหัสผ่าน (Confirm Password)</label>
+          <div class="password-input-wrapper">
+            <input type="password" id="regConfirmPassword" class="form-input" placeholder="กรอกรหัสผ่านอีกครั้ง" minlength="6" oninput="checkRegisterPasswordMatch()" required>
+            <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('regConfirmPassword', this)" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">
+              <i class="fi fi-rr-eye"></i>
+            </button>
+          </div>
+          <small id="regPasswordMatchMsg" class="password-match-msg"></small>
+          <small class="password-hint">
+            <i class="fi fi-rr-info"></i>
+            <span>กรุณาตั้งรหัสผ่านให้รัดกุม (ต้องมีความยาวอย่างน้อย 6 ตัวอักษร แนะนำให้ผสมตัวอักษรพิมพ์เล็ก พิมพ์ใหญ่ และตัวเลข)</span>
+          </small>
         </div>
         <button type="submit" class="btn-yellow" style="width: 100%;">สมัครสมาชิกใหม่</button>
       </form>

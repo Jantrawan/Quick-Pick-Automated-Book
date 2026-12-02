@@ -214,13 +214,17 @@ function renderBookDetails(book) {
   if (cardCallNoEl) cardCallNoEl.textContent = book.call_number || '-';
 
   if (coverWrapEl) {
-    if (book.cover_url) {
-      coverWrapEl.innerHTML = `<img src="${book.cover_url}" alt="${book.title}" class="book-card-cover-img" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'book-card-cover-placeholder\\'><i class=\\'fi fi-rr-book-alt\\' style=\\'font-size: 2.2rem;\\'></i><div style=\\'font-size:0.8rem; font-weight:600;\\'>${book.title}</div></div>';">`;
+    const coverSrc = typeof resolveBookCoverUrl === 'function'
+      ? resolveBookCoverUrl(book.cover_url)
+      : (book.cover_url || 'assets/logo.png');
+
+    if (book.cover_url && coverSrc !== 'assets/logo.png') {
+      coverWrapEl.innerHTML = `<img src="${coverSrc}" alt="${escapeCommentHtml(book.title)}" referrerpolicy="no-referrer" class="book-card-cover-img" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'book-card-cover-placeholder\\'><i class=\\'fi fi-rr-book-alt\\' style=\\'font-size: 2.2rem;\\'></i><div style=\\'font-size:0.8rem; font-weight:600;\\'>${escapeCommentHtml(book.title)}</div></div>';">`;
     } else {
       coverWrapEl.innerHTML = `
         <div class="book-card-cover-placeholder">
           <i class="fi fi-rr-book-alt" style="font-size: 2.2rem;"></i>
-          <div style="font-size: 0.8rem; font-weight: 600;">${book.title}</div>
+          <div style="font-size: 0.8rem; font-weight: 600;">${escapeCommentHtml(book.title)}</div>
         </div>
       `;
     }

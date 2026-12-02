@@ -3,6 +3,28 @@
  * Navbar, Footer, Modals, Theme Controller, and Toasts.
  */
 
+/**
+ * แปลงและตรวจสอบลิงก์ภาพหน้าปกให้รองรับทั้งคอมและมือถือ (รองรับลิงก์แชร์ Google Drive ทุกรูปแบบ)
+ */
+function resolveBookCoverUrl(rawUrl) {
+  if (!rawUrl) return 'assets/logo.png';
+  let url = String(rawUrl).trim();
+  if (!url) return 'assets/logo.png';
+
+  if (url.startsWith('http://')) {
+    url = 'https://' + url.slice(7);
+  }
+
+  if (url.includes('drive.google.com') || url.includes('docs.google.com')) {
+    const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (match && match[1]) {
+      return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w600`;
+    }
+  }
+
+  return url;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   renderNavbar();
@@ -316,7 +338,7 @@ function openFavoritesModal() {
     listEl.innerHTML = favBooks.map(b => `
       <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); gap: 12px; background: var(--color-bg-card);">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="${b.cover_url || 'assets/logo.png'}" style="width: 48px; height: 64px; object-fit: cover; border-radius: 6px;">
+          <img src="${resolveBookCoverUrl(b.cover_url)}" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';" style="width: 48px; height: 64px; object-fit: cover; border-radius: 6px;">
           <div>
             <div style="font-weight: 600; font-size: 0.95rem;">${b.title}</div>
             <div style="font-size: 0.82rem; color: var(--color-text-sub);">${b.author}</div>
@@ -345,7 +367,7 @@ function openHistoryModal() {
             history.map(item => `
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); gap: 12px; background: var(--color-bg-card);">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                  <img src="${item.cover_url || 'assets/logo.png'}" style="width: 44px; height: 60px; object-fit: cover; border-radius: 6px;">
+                  <img src="${resolveBookCoverUrl(item.cover_url)}" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';" style="width: 44px; height: 60px; object-fit: cover; border-radius: 6px;">
                   <div>
                     <div style="font-weight: 600; font-size: 0.95rem;">${item.title}</div>
                     <div style="font-size: 0.82rem; color: var(--color-text-sub);">${item.author} &bull; <span style="color: var(--color-purple);">${item.status === 'skipped' ? 'สุ่มผ่าน' : 'เข้าอ่าน'}</span></div>
