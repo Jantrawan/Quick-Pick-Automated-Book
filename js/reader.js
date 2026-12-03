@@ -475,8 +475,9 @@ async function renderCommentsList(bookId) {
               ${renderCommentAvatar(reply)}
             </div>`).join('')}
           <div id="replyBox_${id}" class="comment-reply-form" hidden>
-            <input type="text" id="replyInput_${id}" class="form-input"
-              maxlength="3000" placeholder="เขียนคำตอบกลับ...">
+            <textarea id="replyInput_${id}" class="form-input"
+              rows="1" maxlength="3000"
+              placeholder="เขียนคำตอบกลับ..."></textarea>
             <button type="button" class="btn-yellow"
               data-action="submit-reply" data-id="${id}">ส่ง</button>
           </div>
@@ -521,21 +522,33 @@ function showCommentError(error) {
     || 'ดำเนินการไม่สำเร็จ: ' + (error.code || error.message), 'error');
 }
 
+
 // ส่งความคิดเห็น
 let commentSubmitting = false;
 async function handleAddComment() {
   const input = document.getElementById('commentTextInput');
+  const button = document.querySelector('.btn-submit-comment');
   if (!input || !currentBook || commentSubmitting) return;
   const text = input.value.trim();
-  if (!text) return showToast('กรุณากรอกความคิดเห็น', 'error');
+  if (!text) {
+    return showToast('กรุณากรอกความคิดเห็น', 'error');
+  }
+  if (text.length > 3000) {
+    return showToast('กรุณากรอกข้อความไม่เกิน 3,000 ตัวอักษร', 'error');
+  }
   const bookId = currentBook.book_id || currentBook.id;
+  const originalButton = button?.innerHTML;
   commentSubmitting = true;
   input.disabled = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'กำลังส่ง...';
+  }
   try {
     await AppState.addCommentToFirebase(bookId, text);
     input.value = '';
     showToast('บันทึกความคิดเห็นเรียบร้อยแล้ว', 'success');
-    if (String(currentBook.book_id || currentBook.id) === String(bookId)) {
+    if (String(currentBook?.book_id || currentBook?.id) === String(bookId)) {
       await renderCommentsList(bookId);
     }
   } catch (error) {
@@ -543,8 +556,13 @@ async function handleAddComment() {
   } finally {
     commentSubmitting = false;
     input.disabled = false;
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalButton;
+    }
   }
 }
+
 
 // กดถูกใจความคิดเห็น
 async function handleLikeComment(bookId, commentId) {
@@ -568,20 +586,48 @@ function toggleReplyBox(bookId, commentId) {
   if (!box.hidden) document.getElementById(`replyInput_${commentId}`)?.focus();
 }
 
+
 // ส่งคำตอบกลับ
+const replySubmitting = new Set();
 async function submitReply(bookId, commentId) {
   const input = document.getElementById(`replyInput_${commentId}`);
-  if (!input || !input.value.trim()) {
+  const box = document.getElementById(`replyBox_${commentId}`);
+  const button = box?.querySelector('button[data-action="submit-reply"]');
+  const key = `${bookId}:${commentId}`;
+  if (!input || replySubmitting.has(key)) return;
+  const text = input.value.trim();
+  if (!text) {
     return showToast('กรุณากรอกข้อความตอบกลับ', 'error');
   }
+  if (text.length > 3000) {
+    return showToast('กรุณากรอกข้อความไม่เกิน 3,000 ตัวอักษร', 'error');
+  }
+  const originalButton = button?.innerHTML;
+  replySubmitting.add(key);
+  input.disabled = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'กำลังส่ง...';
+  }
   try {
-    await AppState.addReplyToFirebase(commentId, input.value);
-    await renderCommentsList(bookId);
+    await AppState.addReplyToFirebase(commentId, text);
+    input.value = '';
+    if (String(currentBook?.book_id || currentBook?.id) === String(bookId)) {
+      await renderCommentsList(bookId);
+    }
     showToast('ส่งคำตอบกลับเรียบร้อยแล้ว', 'success');
   } catch (error) {
     showCommentError(error);
+  } finally {
+    replySubmitting.delete(key);
+    input.disabled = false;
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalButton;
+    }
   }
 }
+
 
 // ลบความคิดเห็นของตัวเอง
 async function handleDeleteComment(bookId, commentId) {
@@ -632,4 +678,30 @@ document.addEventListener('click', event => {
   document.querySelectorAll('.comment-more-menu[open]').forEach(menu => {
     if (!menu.contains(event.target)) menu.open = false;
   });
+});
+
+
+// Keyboard Controls for Comments
+document.addEventListener('keydown', event => {
+  const input = event.target;
+  if (!(input instanceof HTMLElement)) return;
+  if (event.key !== 'Enter' || event.shiftKey) return;
+  if (event.isComposing || event.keyCode === 229) return;
+  const isComment = input.id === 'commentTextInput';
+  const isReply = input.id.startsWith('replyInput_');
+  if (!isComment && !isReply) return;
+  event.preventDefault();
+  if (event.repeat || input.disabled) return;
+  if (!input.value.trim()) return;
+  if (isComment) {
+    handleAddComment();
+    return;
+  }
+  const replyForm = input.closest('.comment-reply-form');
+  const submitButton = replyForm?.querySelector(
+    'button[data-action="submit-reply"]'
+  );
+  if (submitButton && !submitButton.disabled) {
+    submitButton.click();
+  }
 });
