@@ -4,19 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>จัดการรายการหนังสือ | Quick-Pick Automated Book</title>
-  
-  <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
-
   <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
 
   <!-- Admin Books Page Wrapper -->
   <main class="admin-wrapper">
-    <!-- Header -->
     <header class="admin-header">
       <div class="admin-title-group">
         <h1>
@@ -48,30 +44,25 @@
 
     <!-- Table Container -->
     <div class="admin-table-container">
-      <div class="table-toolbar">
-        <div style="font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+      <div class="table-toolbar books-toolbar">
+        <div class="books-toolbar-title">
           <span>รายการหนังสือในคลัง</span>
           <span class="status-badge active" id="booksCountBadge">กำลังโหลด...</span>
         </div>
-        
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
-          <!-- Filter by Status -->
-          <select id="statusFilterSelect" class="form-select" style="max-width: 170px; padding: 9px 14px; font-size: 0.88rem;" onchange="applyBooksFilter()">
+        <div class="books-toolbar-actions">
+          <select id="statusFilterSelect" class="form-select" onchange="applyBooksFilter()">
             <option value="all">สถานะ: ทั้งหมด</option>
             <option value="active">เปิดแสดงผลเท่านั้น</option>
             <option value="inactive">ปิดการแสดงผลเท่านั้น</option>
           </select>
-
-          <!-- Search Box -->
-          <input type="text" id="adminBookSearch" placeholder="ค้นหาชื่อเรื่อง, ผู้แต่ง, เลขเรียก..." class="form-input" style="max-width: 230px; padding: 9px 14px; font-size: 0.88rem;" oninput="applyBooksFilter()">
-          
-          <!-- Requirement 5: Button "เพิ่มหนังสือใหม่" fit-content -->
-          <button class="btn-yellow btn-add-book-fit" onclick="openAddBookModal()">
+          <input type="text" id="adminBookSearch" placeholder="ค้นหาชื่อเรื่อง, ผู้แต่ง, เลขเรียก..." class="form-input" oninput="applyBooksFilter()">
+          <button type="button" class="btn-yellow btn-add-book-fit" onclick="openAddBookModal()">
             <i class="fi fi-rr-plus"></i> เพิ่มหนังสือใหม่
           </button>
         </div>
       </div>
 
+      <!-- Books Table -->
       <div class="data-table-wrapper">
         <table class="admin-data-table">
           <thead>
@@ -86,29 +77,30 @@
           </thead>
           <tbody id="adminBooksTbody">
             <tr>
-              <td colspan="6" style="text-align: center; padding: 50px; color: var(--color-text-sub);">
-                <i class="fi fi-rr-spinner" style="font-size: 2rem; display: inline-block; animation: spin 1s infinite linear;"></i>
-                <div style="margin-top: 10px;">กำลังเชื่อมต่อและดึงข้อมูลจาก Google Sheets...</div>
+              <td colspan="6" style="text-align:center;padding:50px;color:var(--color-text-sub);">
+                <div class="admin-loading-spinner" role="status" aria-label="กำลังโหลด"></div>
+                <div style="margin-top:10px;">กำลังเชื่อมต่อและดึงข้อมูลจาก Google Sheets...</div>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-    </div>
 
+      <!-- Book Pagination -->
+      <div class="admin-books-pagination-wrapper">
+        <div id="adminBooksPageInfo" class="admin-books-page-info" aria-live="polite"></div>
+        <nav id="adminBooksPagination" class="admin-books-pagination" aria-label="เลือกหน้ารายการหนังสือ"></nav>
+      </div>
+    </div>
   </main>
 
   <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
 
   <!-- Firebase SDKs & Config -->
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-
   <script src="js/firebase-config.js"></script>
 
   <!-- JS Separation -->
@@ -116,130 +108,64 @@
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
+
   <script>
-    /*
-     * Quick-Pick Admin Books
-     * ใช้ API ภายในไฟล์นี้ เพื่อไม่ต้องแก้ js/api.js หรือไฟล์หน้าอื่น
-     */
-
-    const ADMIN_BOOKS_API_URL = 'https://script.google.com/macros/s/AKfycbzlOcqnlHn2OgI_9QnCL7suabn_5-srzQEFd1mbCPsxsEauGb3DMVusRbqtLL3eNiU/exec';
-    const ADMIN_BOOKS_API_TOKEN = 'ใส่_TOKEN_ใหม่ของคุณตรงนี้';
-    const ADMIN_BOOKS_CACHE_KEY = 'quick_pick_admin_books_cache';
-    const ADMIN_BOOKS_CACHE_TIME = 5 * 60 * 1000;
-
+    // ==================== ADMIN BOOKS STATE ====================
     let allSheetBooks = [];
+    let filteredAdminBooks = [];
+    let adminCurrentPage = 1;
+    let adminBooksLoading = true;
+    let adminBooksError = false;
+    const ADMIN_BOOKS_PER_PAGE = 20;
 
+    // ==================== ADMIN BOOKS API ====================
     const AdminBooksAPI = {
-      async getAllBooks(options = {}) {
-        const forceRefresh = options.forceRefresh === true;
-
-        if (!forceRefresh) {
-          try {
-            const cached = JSON.parse(sessionStorage.getItem(ADMIN_BOOKS_CACHE_KEY) || 'null');
-            if (cached && Array.isArray(cached.data) &&
-                Date.now() - cached.timestamp < ADMIN_BOOKS_CACHE_TIME) {
-              return cached.data;
-            }
-          } catch (error) {
-            console.warn('อ่าน cache ไม่สำเร็จ จะดึงข้อมูลใหม่:', error);
-          }
-        }
-
-        const response = await fetch(ADMIN_BOOKS_API_URL, {
-          method: 'GET',
-          cache: 'no-store',
-          redirect: 'follow'
-        });
-
-        if (!response.ok) {
-          throw new Error(`เชื่อมต่อ API ไม่สำเร็จ (HTTP ${response.status})`);
-        }
-
-        const result = await response.json();
-
-        if (result.status !== 'success' || !Array.isArray(result.data)) {
-          throw new Error(result.message || 'รูปแบบข้อมูลจาก API ไม่ถูกต้อง');
-        }
-
-        const books = result.data.map(book => ({
-          ...book,
-          book_id: String(book.book_id || book.id || ''),
-          status: book.status === true ? 'active' :
-                  book.status === false ? 'inactive' :
-                  (book.status || 'active')
-        }));
-
-        try {
-          sessionStorage.setItem(ADMIN_BOOKS_CACHE_KEY, JSON.stringify({
-            timestamp: Date.now(),
-            data: books
-          }));
-        } catch (error) {
-          console.warn('บันทึก cache ไม่สำเร็จ:', error);
-        }
-
-        return books;
+      async getAllBooks() {
+        return await BookAPI.getAdminBooks();
       },
-
-      async postAction(action, data = {}) {
-        const response = await fetch(ADMIN_BOOKS_API_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8'
-          },
-          body: JSON.stringify({
-            token: ADMIN_BOOKS_API_TOKEN,
-            action,
-            ...data
-          }),
-          redirect: 'follow'
-        });
-
-        if (!response.ok) {
-          throw new Error(`ส่งข้อมูลไม่สำเร็จ (HTTP ${response.status})`);
-        }
-
-        const result = await response.json();
-
+      async createBook(bookData) {
+        const result = await BookAPI.createBook(bookData);
         if (result.status !== 'success') {
-          throw new Error(result.message || `API ทำรายการ ${action} ไม่สำเร็จ`);
+          throw new Error(result.message);
         }
-
-        this.clearCache();
         return result;
       },
-
-      createBook(bookData) {
-        return this.postAction('create', bookData);
+      async updateBook(bookId, bookData) {
+        const result = await BookAPI.updateBook(bookId, bookData);
+        if (result.status !== 'success') {
+          throw new Error(result.message);
+        }
+        return result;
       },
-
-      updateBook(bookId, bookData) {
-        return this.postAction('update', {
-          id: bookId,
-          ...bookData
-        });
+      async deleteBook(bookId) {
+        const result = await BookAPI.deleteBook(bookId);
+        if (result.status !== 'success') {
+          throw new Error(result.message);
+        }
+        return result;
       },
-
-      deleteBook(bookId) {
-        return this.postAction('delete', { id: bookId });
-      },
-
       clearCache() {
-        sessionStorage.removeItem(ADMIN_BOOKS_CACHE_KEY);
+        BookAPI.clearCache();
       }
     };
 
+    // ==================== INITIALIZE ADMIN PAGE ====================
     document.addEventListener('DOMContentLoaded', async () => {
-      const user = AppState.getUser();
-
-      if (!user || user.role !== 'admin') {
-        window.location.href = 'admin-login.html';
-        return;
+      try {
+        const user = await BookAPI.getAuthUser();
+        const profile = await firebaseDb.collection('users').doc(user.uid).get();
+        if (!profile.exists || profile.data().role !== 'admin') {
+          window.location.replace('admin-login.html');
+          return;
+        }
+        await loadBooksData();
+      } catch (error) {
+        console.error('Admin initialization failed:', error);
+        window.location.replace('admin-login.html');
       }
-
-      await loadBooksData();
     });
 
+    // ==================== ESCAPE HTML ====================
     function escapeHTML(value) {
       return String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;',
@@ -250,92 +176,121 @@
       })[char]);
     }
 
+    // ==================== ENCODE ACTION VALUE ====================
     function encodeActionValue(value) {
-      return encodeURIComponent(String(value ?? ''));
+      return encodeURIComponent(String(value ?? '')).replace(/'/g, '%27');
     }
 
     function decodeActionValue(value) {
       return decodeURIComponent(value);
     }
 
+    // ==================== CHECK BOOK STATUS ====================
+    function isAdminBookActive(book) {
+      return String(book.status ?? '').trim().toLowerCase() === 'active';
+    }
+
+    // ==================== LOAD BOOKS DATA ====================
     async function loadBooksData() {
       const tbody = document.getElementById('adminBooksTbody');
       const badge = document.getElementById('booksCountBadge');
-
+      const pagination = document.getElementById('adminBooksPagination');
+      const pageInfo = document.getElementById('adminBooksPageInfo');
+      adminBooksLoading = true;
+      adminBooksError = false;
+      if (pagination) pagination.replaceChildren();
+      if (pageInfo) pageInfo.textContent = '';
+      if (badge) badge.textContent = 'กำลังโหลด...';
       if (tbody) {
+        tbody.setAttribute('aria-busy', 'true');
         tbody.innerHTML = `
-          <tr><td colspan="6" style="text-align:center;padding:40px;">
-            กำลังเชื่อมต่อและดึงข้อมูลจาก Google Sheets...
-          </td></tr>`;
+          <tr>
+            <td colspan="6" style="text-align:center;padding:40px;color:var(--color-text-sub);">
+              <div class="admin-loading-spinner" role="status" aria-label="กำลังโหลด"></div>
+              <div style="margin-top:10px;">กำลังเชื่อมต่อและดึงข้อมูลจาก Google Sheets...</div>
+            </td>
+          </tr>`;
       }
-
       try {
-        // บังคับดึงข้อมูลสดทุกครั้งที่โหลดหน้านี้ ป้องกัน cache เก่าบังข้อมูลใหม่
-        allSheetBooks = await AdminBooksAPI.getAllBooks({ forceRefresh: true });
-
+        allSheetBooks = await AdminBooksAPI.getAllBooks();
         if (!Array.isArray(allSheetBooks)) {
           throw new Error('ข้อมูลหนังสือที่ได้รับไม่ใช่ Array');
         }
-
-        if (badge) badge.textContent = `${allSheetBooks.length} เล่ม`;
-        applyBooksFilter();
+        adminBooksLoading = false;
+        applyBooksFilter(false);
       } catch (error) {
         console.error('โหลดรายการหนังสือไม่สำเร็จ:', error);
+        allSheetBooks = [];
+        filteredAdminBooks = [];
+        adminBooksError = true;
         if (badge) badge.textContent = 'โหลดข้อมูลไม่สำเร็จ';
-
         if (tbody) {
           tbody.innerHTML = `
             <tr>
               <td colspan="6" style="text-align:center;padding:40px;color:#ef4444;">
                 <div style="font-weight:700;margin-bottom:8px;">ไม่สามารถดึงข้อมูลจาก Google Sheets ได้</div>
                 <div style="font-size:.9rem;margin-bottom:14px;">${escapeHTML(error.message)}</div>
-                <button class="btn-yellow" onclick="loadBooksData()">ลองโหลดอีกครั้ง</button>
+                <button type="button" class="btn-yellow" onclick="loadBooksData()">ลองโหลดอีกครั้ง</button>
               </td>
             </tr>`;
         }
         showToast(error.message || 'โหลดข้อมูลไม่สำเร็จ', 'error');
+      } finally {
+        adminBooksLoading = false;
+        if (tbody) tbody.setAttribute('aria-busy', 'false');
       }
     }
 
+    // ==================== RENDER TABLE ROWS ====================
     function renderTableRows(books) {
       const tbody = document.getElementById('adminBooksTbody');
-      const badge = document.getElementById('booksCountBadge');
       if (!tbody) return;
-
-      if (badge) badge.textContent = `${books.length} เล่ม`;
-
       if (!books.length) {
         tbody.innerHTML = `
-          <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--color-text-sub);">
-            ไม่พบข้อมูลหนังสือ
-          </td></tr>`;
+          <tr>
+            <td colspan="6" style="text-align:center;padding:40px;color:var(--color-text-sub);">
+              ไม่พบข้อมูลหนังสือ
+            </td>
+          </tr>`;
         return;
       }
-
       tbody.innerHTML = books.map(book => {
         const bookId = String(book.book_id || book.id || '');
         const safeId = encodeActionValue(bookId);
         const safeTitle = encodeActionValue(book.title || '');
-        const isActive = book.status === 'active' || book.status === true || !book.status;
+        const isActive = isAdminBookActive(book);
         const statusText = isActive ? 'เปิดแสดงผล' : 'ปิดการแสดงผล';
         const nextStatus = isActive ? 'inactive' : 'active';
-
+        const coverUrl = typeof resolveBookCoverUrl === 'function'
+          ? resolveBookCoverUrl(book.cover_url)
+          : book.cover_url || 'assets/logo.png';
         return `
           <tr id="row_${escapeHTML(bookId)}">
             <td>
               <div class="book-cell-info">
-                <img src="${escapeHTML(book.cover_url || 'assets/logo.png')}"
-                     class="book-cell-cover"
-                     onerror="this.src='assets/logo.png';">
+                <img src="${escapeHTML(coverUrl || 'assets/logo.png')}"
+                  class="book-cell-cover"
+                  alt="${escapeHTML(book.title || 'ภาพปกหนังสือ')}"
+                  referrerpolicy="no-referrer"
+                  loading="lazy"
+                  onerror="this.onerror=null;this.src='assets/logo.png';">
                 <div>
                   <div style="font-weight:600;font-size:.95rem;">${escapeHTML(book.title || '(ไม่มีชื่อหนังสือ)')}</div>
                   <div style="font-size:.82rem;color:var(--color-text-sub);">${escapeHTML(book.author || '-')}</div>
                 </div>
               </div>
             </td>
-            <td><span style="background:rgba(217,131,242,.12);color:var(--color-purple-dark);padding:4px 10px;border-radius:6px;font-weight:600;font-size:.82rem;">${escapeHTML(book.genre || '-')}</span></td>
+            <td>
+              <span style="background:rgba(217,131,242,.12);color:var(--color-purple-dark);padding:4px 10px;border-radius:6px;font-weight:600;font-size:.82rem;">
+                ${escapeHTML(book.genre || '-')}
+              </span>
+            </td>
             <td>${escapeHTML(book.read_time || '1')} นาที</td>
-            <td><code style="background:rgba(0,0,0,.06);padding:3px 8px;border-radius:6px;font-weight:600;">${escapeHTML(book.call_number || '-')}</code></td>
+            <td>
+              <code style="background:rgba(0,0,0,.06);padding:3px 8px;border-radius:6px;font-weight:600;">
+                ${escapeHTML(book.call_number || '-')}
+              </code>
+            </td>
             <td>
               <span class="status-badge ${isActive ? 'active' : 'inactive'}">
                 <i class="fi ${isActive ? 'fi-sr-check' : 'fi-sr-cross'}"></i> ${statusText}
@@ -343,16 +298,16 @@
             </td>
             <td>
               <div class="table-actions-cell">
-                <button class="action-btn action-btn-toggle"
+                <button type="button" class="action-btn action-btn-toggle"
                   onclick="toggleBookStatusAction('${safeId}','${nextStatus}')"
                   title="${isActive ? 'คลิกเพื่อปิดแสดงผล' : 'คลิกเพื่อเปิดแสดงผล'}">
                   <i class="fi fi-rr-refresh"></i> ${isActive ? 'ปิด' : 'เปิด'}
                 </button>
-                <button class="action-btn action-btn-edit"
+                <button type="button" class="action-btn action-btn-edit"
                   onclick="openEditBookModal('${safeId}')" title="แก้ไข">
                   <i class="fi fi-rr-edit"></i> แก้ไข
                 </button>
-                <button class="action-btn action-btn-delete"
+                <button type="button" class="action-btn action-btn-delete"
                   onclick="confirmDeleteBook('${safeId}','${safeTitle}')" title="ลบ">
                   <i class="fi fi-rr-trash"></i>
                 </button>
@@ -362,24 +317,19 @@
       }).join('');
     }
 
-    function applyBooksFilter() {
+    // ==================== FILTER BOOKS ====================
+    function applyBooksFilter(resetPage = true) {
+      if (adminBooksLoading || adminBooksError) return;
       const searchInput = document.getElementById('adminBookSearch');
       const statusInput = document.getElementById('statusFilterSelect');
       const q = (searchInput?.value || '').toLowerCase().trim();
       const statusFilter = statusInput?.value || 'all';
-
       let filtered = [...allSheetBooks];
-
       if (statusFilter === 'active') {
-        filtered = filtered.filter(book =>
-          book.status === 'active' || book.status === true || !book.status
-        );
+        filtered = filtered.filter(book => isAdminBookActive(book));
       } else if (statusFilter === 'inactive') {
-        filtered = filtered.filter(book =>
-          book.status === 'inactive' || book.status === false
-        );
+        filtered = filtered.filter(book => !isAdminBookActive(book));
       }
-
       if (q) {
         filtered = filtered.filter(book =>
           String(book.title || '').toLowerCase().includes(q) ||
@@ -387,39 +337,102 @@
           String(book.call_number || '').toLowerCase().includes(q)
         );
       }
-
-      renderTableRows(filtered);
+      filteredAdminBooks = filtered;
+      if (resetPage) adminCurrentPage = 1;
+      renderAdminBooksPage();
     }
 
+    // ==================== RENDER BOOKS PAGE ====================
+    function renderAdminBooksPage() {
+      const totalBooks = filteredAdminBooks.length;
+      const totalPages = Math.max(1, Math.ceil(totalBooks / ADMIN_BOOKS_PER_PAGE));
+      adminCurrentPage = Math.max(1, Math.min(adminCurrentPage, totalPages));
+      const startIndex = (adminCurrentPage - 1) * ADMIN_BOOKS_PER_PAGE;
+      const endIndex = Math.min(startIndex + ADMIN_BOOKS_PER_PAGE, totalBooks);
+      const pageBooks = filteredAdminBooks.slice(startIndex, endIndex);
+      const badge = document.getElementById('booksCountBadge');
+      const pageInfo = document.getElementById('adminBooksPageInfo');
+      renderTableRows(pageBooks);
+      if (badge) {
+        badge.textContent = totalBooks === allSheetBooks.length
+          ? `${totalBooks} เล่ม`
+          : `${totalBooks} / ${allSheetBooks.length} เล่ม`;
+      }
+      if (pageInfo) {
+        pageInfo.textContent = totalBooks
+          ? `แสดง ${startIndex + 1}–${endIndex} จากทั้งหมด ${totalBooks} เรื่อง | หน้า ${adminCurrentPage} / ${totalPages}`
+          : 'ไม่พบข้อมูลหนังสือ';
+      }
+      renderAdminBooksPagination(totalPages);
+    }
+
+    // ==================== RENDER PAGINATION ====================
+    function renderAdminBooksPagination(totalPages) {
+      const pagination = document.getElementById('adminBooksPagination');
+      if (!pagination) return;
+      pagination.replaceChildren();
+      if (totalPages <= 1) return;
+      const fragment = document.createDocumentFragment();
+      function createButton(text, page, disabled = false, active = false) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `admin-page-btn${active ? ' active' : ''}`;
+        button.textContent = text;
+        button.disabled = disabled;
+        button.dataset.page = String(page);
+        if (active) button.setAttribute('aria-current', 'page');
+        if (/^\d+$/.test(text)) {
+          button.setAttribute('aria-label', `หน้าที่ ${page}`);
+        }
+        button.addEventListener('click', () => changeAdminBooksPage(page));
+        fragment.appendChild(button);
+      }
+      createButton('‹ ก่อนหน้า', adminCurrentPage - 1, adminCurrentPage === 1);
+      const pages = [...new Set([
+        1,
+        totalPages,
+        ...Array.from({ length: 5 }, (_, i) => adminCurrentPage + i - 2)
+          .filter(page => page >= 1 && page <= totalPages)
+      ])].sort((a, b) => a - b);
+      pages.forEach((page, index) => {
+        if (index > 0 && page - pages[index - 1] > 1) {
+          const dots = document.createElement('span');
+          dots.className = 'admin-page-dots';
+          dots.textContent = '…';
+          dots.setAttribute('aria-hidden', 'true');
+          fragment.appendChild(dots);
+        }
+        createButton(String(page), page, false, page === adminCurrentPage);
+      });
+      createButton('ถัดไป ›', adminCurrentPage + 1, adminCurrentPage === totalPages);
+      pagination.appendChild(fragment);
+    }
+
+    // ==================== CHANGE PAGE ====================
+    function changeAdminBooksPage(page) {
+      if (adminBooksLoading || adminBooksError) return;
+      const totalPages = Math.ceil(filteredAdminBooks.length / ADMIN_BOOKS_PER_PAGE);
+      if (page < 1 || page > totalPages || page === adminCurrentPage) return;
+      adminCurrentPage = page;
+      renderAdminBooksPage();
+      const currentButton = document.querySelector('#adminBooksPagination [aria-current="page"]');
+      currentButton?.focus({ preventScroll: true });
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.querySelector('.books-toolbar')?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start'
+      });
+    }
+
+    // ==================== TOGGLE BOOK STATUS ====================
     async function toggleBookStatusAction(encodedBookId, nextStatus) {
       const bookId = decodeActionValue(encodedBookId);
-      const book = allSheetBooks.find(item => String(item.book_id || item.id) === bookId);
-      if (!book) {
-        showToast('ไม่พบรายการหนังสือที่ต้องการแก้ไข', 'error');
-        return;
-      }
-
       try {
         showToast('กำลังปรับสถานะใน Google Sheets...', 'info');
         const result = await AdminBooksAPI.updateBook(bookId, {
-          title: book.title || '',
-          author: book.author || '',
-          translator: book.translator || '',
-          publisher: book.publisher || '',
-          pub_year: book.pub_year || '',
-          genre: book.genre || '',
-          read_time: book.read_time || '',
-          excerpt_type: book.excerpt_type || '',
-          content: book.content || '',
-          call_number: book.call_number || '',
-          ISBN: book.ISBN || '',
-          opac_url: book.opac_url || '',
-          cover_url: book.cover_url || '',
-          is_hidden_gem: book.is_hidden_gem === true || book.is_hidden_gem === 'true',
           status: nextStatus
         });
-
-        showToast(result.message || 'ปรับสถานะสำเร็จ', 'success');
+        showToast(result.message, 'success');
         await loadBooksData();
       } catch (error) {
         console.error(error);
@@ -427,12 +440,11 @@
       }
     }
 
+    // ==================== DELETE BOOK ====================
     async function confirmDeleteBook(encodedBookId, encodedTitle) {
       const bookId = decodeActionValue(encodedBookId);
       const bookTitle = decodeActionValue(encodedTitle);
-
       if (!confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบ "${bookTitle}" ออกจากชีต?`)) return;
-
       try {
         showToast('กำลังลบข้อมูลจาก Google Sheets...', 'info');
         const result = await AdminBooksAPI.deleteBook(bookId);
@@ -444,10 +456,12 @@
       }
     }
 
+    // ==================== ADD BOOK MODAL ====================
     function openAddBookModal() {
       showBookFormModal(null);
     }
 
+    // ==================== EDIT BOOK MODAL ====================
     function openEditBookModal(encodedBookId) {
       const bookId = decodeActionValue(encodedBookId);
       const book = allSheetBooks.find(item => String(item.book_id || item.id) === bookId);
@@ -458,24 +472,28 @@
       showBookFormModal(book);
     }
 
+    // ==================== BOOK FORM MODAL ====================
     function showBookFormModal(book) {
       const isEdit = book !== null;
       let root = document.getElementById('commonModalRoot');
-
       if (!root) {
         root = document.createElement('div');
         root.id = 'commonModalRoot';
         document.body.appendChild(root);
       }
-
       const value = key => escapeHTML(book ? (book[key] ?? '') : '');
       const selected = (key, expected) =>
         book && String(book[key]) === String(expected) ? 'selected' : '';
-
+      const isHiddenGem = book && ['true', '1', 'yes'].includes(
+        String(book.is_hidden_gem ?? '').toLowerCase()
+      );
+      const isActive = !book || isAdminBookActive(book);
       root.innerHTML = `
         <div class="modal-backdrop show">
           <div class="modal-card" style="max-width:720px;max-height:90vh;overflow-y:auto;">
-            <button class="modal-close-btn" onclick="closeCommonModal()"><i class="fi fi-rr-cross"></i></button>
+            <button type="button" class="modal-close-btn" onclick="closeCommonModal()">
+              <i class="fi fi-rr-cross"></i>
+            </button>
             <h2 style="margin-bottom:6px;">
               <i class="fi ${isEdit ? 'fi-rr-edit' : 'fi-rr-add'}" style="color:var(--color-purple);"></i>
               ${isEdit ? 'แก้ไขรายการหนังสือ' : 'เพิ่มหนังสือใหม่'}
@@ -483,7 +501,6 @@
             <p style="color:var(--color-text-sub);font-size:.88rem;margin-bottom:20px;">
               เชื่อมต่อและซิงค์ข้อมูลกับ Google Sheets โดยตรง
             </p>
-
             <form id="bookForm" onsubmit="submitBookForm(event,'${isEdit ? encodeActionValue(book.book_id || book.id) : ''}')">
               <div class="form-grid">
                 <div class="form-group full-width">
@@ -541,21 +558,25 @@
                   <input type="url" class="form-input" id="bf_opac_url" value="${value('opac_url') || 'https://webopac.lib.buu.ac.th/'}">
                 </div>
                 <div class="form-group full-width">
+                  <label class="form-label">ประเภทเนื้อหาตัวอย่าง (Excerpt Type)</label>
+                  <input type="text" class="form-input" id="bf_excerpt_type" value="${value('excerpt_type')}" placeholder="ระบุประเภทเนื้อหาตัวอย่าง">
+                </div>
+                <div class="form-group full-width">
                   <label class="form-label">เนื้อเรื่องตัวอย่าง / คำโปรย (Content) *</label>
                   <textarea class="form-textarea" id="bf_content" rows="4" required>${value('content')}</textarea>
                 </div>
                 <div class="form-group">
                   <label class="form-label">นิยายแนะนำ (Hidden Gem)</label>
                   <select class="form-select" id="bf_is_hidden_gem">
-                    <option value="true" ${book && (book.is_hidden_gem === true || book.is_hidden_gem === 'true') ? 'selected' : ''}>ใช่ (แนะนำ)</option>
-                    <option value="false" ${!book || book.is_hidden_gem === false || book.is_hidden_gem === 'false' ? 'selected' : ''}>ไม่ใช่</option>
+                    <option value="true" ${isHiddenGem ? 'selected' : ''}>ใช่ (แนะนำ)</option>
+                    <option value="false" ${!isHiddenGem ? 'selected' : ''}>ไม่ใช่</option>
                   </select>
                 </div>
                 <div class="form-group">
                   <label class="form-label">สถานะการแสดงผล</label>
                   <select class="form-select" id="bf_status">
-                    <option value="active" ${!book || book.status === 'active' || book.status === true ? 'selected' : ''}>เปิดแสดงผล (Active)</option>
-                    <option value="inactive" ${book && (book.status === 'inactive' || book.status === false) ? 'selected' : ''}>ปิดการแสดงผล (Inactive)</option>
+                    <option value="active" ${isActive ? 'selected' : ''}>เปิดแสดงผล (Active)</option>
+                    <option value="inactive" ${!isActive ? 'selected' : ''}>ปิดการแสดงผล (Inactive)</option>
                   </select>
                 </div>
               </div>
@@ -568,10 +589,17 @@
         </div>`;
     }
 
+    // ==================== SAVE BOOK FORM ====================
     async function submitBookForm(event, encodedExistingId) {
       event.preventDefault();
-
-      const existingId = encodedExistingId ? decodeActionValue(encodedExistingId) : '';
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      if (submitButton?.disabled) return;
+      const existingId = encodedExistingId
+        ? decodeActionValue(encodedExistingId) : '';
+      const existingBook = allSheetBooks.find(book =>
+        String(book.book_id || book.id) === existingId
+      );
       const formData = {
         title: document.getElementById('bf_title').value.trim(),
         author: document.getElementById('bf_author').value.trim(),
@@ -579,8 +607,9 @@
         publisher: document.getElementById('bf_publisher').value.trim(),
         pub_year: document.getElementById('bf_pub_year').value.trim(),
         genre: document.getElementById('bf_genre').value,
-        read_time: parseInt(document.getElementById('bf_read_time').value, 10),
-        excerpt_type: '',
+        read_time: Number(document.getElementById('bf_read_time').value),
+        excerpt_type: document.getElementById('bf_excerpt_type')?.value
+          ?? existingBook?.excerpt_type ?? '',
         call_number: document.getElementById('bf_call_number').value.trim(),
         ISBN: document.getElementById('bf_isbn').value.trim(),
         cover_url: document.getElementById('bf_cover_url').value.trim(),
@@ -589,23 +618,31 @@
         is_hidden_gem: document.getElementById('bf_is_hidden_gem').value === 'true',
         status: document.getElementById('bf_status').value
       };
-
+      if (!formData.title || !formData.author || !formData.genre) {
+        showToast('กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน', 'error');
+        return;
+      }
+      const originalText = submitButton?.textContent;
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'กำลังบันทึก...';
+      }
       try {
-        if (existingId) {
-          showToast('กำลังแก้ไขข้อมูลใน Google Sheets...', 'info');
-          const result = await AdminBooksAPI.updateBook(existingId, formData);
-          showToast(result.message || 'แก้ไขข้อมูลสำเร็จ', 'success');
-        } else {
-          showToast('กำลังเพิ่มข้อมูลลงใน Google Sheets...', 'info');
-          const result = await AdminBooksAPI.createBook(formData);
-          showToast(result.message || 'เพิ่มหนังสือใหม่สำเร็จ', 'success');
-        }
-
+        showToast('กำลังบันทึกข้อมูลลง Google Sheets...', 'info');
+        const result = existingId
+          ? await AdminBooksAPI.updateBook(existingId, formData)
+          : await AdminBooksAPI.createBook(formData);
+        showToast(result.message, 'success');
         closeCommonModal();
         await loadBooksData();
       } catch (error) {
         console.error('บันทึกหนังสือไม่สำเร็จ:', error);
         showToast(error.message || 'บันทึกข้อมูลไม่สำเร็จ', 'error');
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = originalText;
+        }
       }
     }
   </script>

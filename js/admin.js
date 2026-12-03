@@ -94,7 +94,7 @@ function renderCurrentTab() {
  */
 async function loadAdminBooks() {
   try {
-    adminBooks = await BookAPI.getAllBooks();
+    adminBooks = await BookAPI.getAdminBooks();
   } catch (e) {
     console.error('Error loading admin books:', e);
   }

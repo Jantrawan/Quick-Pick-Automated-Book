@@ -138,7 +138,7 @@
             location.href = 'admin-login.html';
             return;
           }
-          adminBooks = await BookAPI.getAllBooks().catch(() => []);
+          adminBooks = await BookAPI.getAdminBooks().catch(() => []);
           startModerationListeners();
         } catch (error) {
           console.error(error);
