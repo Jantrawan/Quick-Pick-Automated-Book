@@ -229,39 +229,73 @@
        Book Catalog
        ========================================= -->
 
-  <main id="bookCatalog" class="book-catalog">
+    <!-- Monthly Popular Books -->
+  <section class="featured-books-section" id="popularSection">
 
+    <div class="section-header-row">
+      <h2 class="section-title">
+        <i class="fi fi-rr-flame"></i>
+        นิยายยอดนิยมประจำเดือน
+      </h2>
+    </div>
 
-    <!-- Categories & Search -->
+    <p class="featured-section-desc" id="popularMonthLabel">
+      จัดอันดับจากคะแนนรีวิวของผู้อ่านประจำเดือน
+    </p>
 
-    <section class="categories-filter-wrapper">
+    <div class="books-grid" id="popularBooksGrid"
+        aria-live="polite">
 
-      <div class="section-header-row">
-
-        <h2 class="section-title">
-
-          <i class="fi fi-rr-books"></i>
-
-          คลังนวนิยายทั้งหมดในห้องสมุด
-
-        </h2>
-
+      <div class="books-message">
+        <span class="books-loading-spinner"></span>
+        กำลังโหลดนิยายยอดนิยม...
       </div>
 
+    </div>
 
+  </section>
+
+  <!-- Recommended Books -->
+  <section class="featured-books-section" id="recommendedSection">
+
+    <div class="section-header-row">
+      <h2 class="section-title">
+        <i class="fi fi-rr-star"></i>
+        นิยายแนะนำ
+      </h2>
+    </div>
+
+    <p class="featured-section-desc">
+      คัดสรรนวนิยายน่าอ่านจากห้องสมุดเพื่อคุณ
+    </p>
+
+    <div class="books-grid" id="recommendedBooksGrid"
+        aria-live="polite">
+
+      <div class="books-message">
+        <span class="books-loading-spinner"></span>
+        กำลังโหลดนิยายแนะนำ...
+      </div>
+
+    </div>
+
+  </section>
+
+  <main id="bookCatalog" class="book-catalog">
+    <!-- Categories & Search -->
+    <section class="categories-filter-wrapper">
+      <div class="section-header-row">
+        <h2 class="section-title">
+          <i class="fi fi-rr-books"></i>
+          คลังนวนิยายทั้งหมดในห้องสมุด
+        </h2>
+      </div>
       <div class="search-and-filter-bar">
-
-
         <!-- Search Input -->
-
         <div class="search-input-wrapper">
-
           <span class="search-input-icon" aria-hidden="true">
-
             <i class="fi fi-rr-search"></i>
-
           </span>
-
           <input
             type="text"
             id="bookSearchInput"
@@ -269,17 +303,11 @@
             placeholder="ค้นหาชื่อหนังสือนวนิยาย, ผู้แต่ง หรือเลขเรียกหนังสือ..."
             aria-label="ค้นหานวนิยาย"
             autocomplete="off">
-
         </div>
 
-
         <!-- Category Chips -->
-
         <div class="category-chips-row">
-
-
           <!-- All Books -->
-
           <button
             type="button"
             class="category-chip active"
@@ -291,9 +319,7 @@
             ทั้งหมด
 
           </button>
-
-
-          <!-- Recommended -->
+         
 
           <button
             type="button"

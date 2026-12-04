@@ -540,3 +540,149 @@ const AppState = {
     };
   }
 };
+
+// ==================================================
+// MONTHLY POPULAR BOOKS
+// ==================================================
+
+AppState.getMonthlyBookRatings = async function () {
+
+  if (typeof firebaseDb === 'undefined' || !firebaseDb) {
+    throw new Error('FIRESTORE_UNAVAILABLE');
+  }
+
+  // กำหนดเดือนปัจจุบันตามเวลาประเทศไทย
+  const now = new Date();
+
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: 'numeric'
+  }).formatToParts(now);
+
+  const year = Number(
+    parts.find(p => p.type === 'year').value
+  );
+
+  const month = Number(
+    parts.find(p => p.type === 'month').value
+  );
+
+  // เวลาเริ่มต้นและสิ้นสุดเดือน (UTC+7)
+  const startDate = new Date(
+    Date.UTC(year, month - 1, 1) - 7 * 3600000
+  );
+
+  const endDate = new Date(
+    Date.UTC(year, month, 1) - 7 * 3600000
+  );
+
+  const start = firebase.firestore.Timestamp
+    .fromDate(startDate);
+
+  const end = firebase.firestore.Timestamp
+    .fromDate(endDate);
+
+  const collection = firebaseDb.collection('book_ratings');
+
+  // ดึงคะแนนที่สร้างหรือแก้ไขในเดือนปัจจุบัน
+  const [createdSnap, updatedSnap] = await Promise.all([
+
+    collection
+      .where('createdAt', '>=', start)
+      .where('createdAt', '<', end)
+      .get(),
+
+    collection
+      .where('updatedAt', '>=', start)
+      .where('updatedAt', '<', end)
+      .get()
+
+  ]);
+
+  // ป้องกันเอกสารซ้ำจากทั้งสอง Query
+  const documents = new Map();
+
+  [...createdSnap.docs, ...updatedSnap.docs]
+    .forEach(doc => documents.set(doc.id, doc));
+
+  // ป้องกันการนับคะแนนซ้ำจากบัญชีเดียวกัน
+  const uniqueRatings = new Map();
+
+  documents.forEach(doc => {
+
+    const data = doc.data();
+
+    const bookId = String(data.bookId ?? '').trim();
+    const userId = data.userId || data.uid;
+    const score = Number(data.score);
+
+    const ratingTime =
+      data.updatedAt?.toMillis?.() ||
+      data.createdAt?.toMillis?.() ||
+      Date.parse(data.createdAtIso || '') ||
+      0;
+
+    if (
+      !bookId ||
+      !userId ||
+      !Number.isInteger(score) ||
+      score < 1 ||
+      score > 5 ||
+      ratingTime < startDate.getTime() ||
+      ratingTime >= endDate.getTime()
+    ) {
+      return;
+    }
+
+    const key = JSON.stringify([userId, bookId]);
+
+    const previous = uniqueRatings.get(key);
+
+    if (!previous || ratingTime > previous.time) {
+
+      uniqueRatings.set(key, {
+        bookId,
+        score,
+        time: ratingTime
+      });
+
+    }
+
+  });
+
+  // รวมคะแนนของหนังสือแต่ละเรื่อง
+  const summary = new Map();
+
+  uniqueRatings.forEach(rating => {
+
+    if (!summary.has(rating.bookId)) {
+
+      summary.set(rating.bookId, {
+        bookId: rating.bookId,
+        totalScore: 0,
+        count: 0
+      });
+
+    }
+
+    const item = summary.get(rating.bookId);
+
+    item.totalScore += rating.score;
+    item.count += 1;
+
+  });
+
+  // คำนวณคะแนนเฉลี่ยและจัดอันดับ
+  return [...summary.values()]
+    .map(item => ({
+      ...item,
+      average: item.totalScore / item.count
+    }))
+    .sort((a, b) =>
+      b.average - a.average ||
+      b.count - a.count ||
+      a.bookId.localeCompare(b.bookId)
+    );
+
+};
