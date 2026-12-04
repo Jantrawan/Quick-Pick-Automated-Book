@@ -1,14 +1,25 @@
 /**
  * Quick-Pick Automated Book
- * Google Sheets API & Firebase Authorization
+ * Google Sheets API & Firebase Authorization (Optimized with Caching)
  */
 
 // ==================== API CONFIGURATION ====================
 const APPS_SCRIPT_ENDPOINT =
   'https://script.google.com/macros/s/AKfycbzlOcqnlHn2OgI_9QnCL7suabn_5-srzQEFd1mbCPsxsEauGb3DMVusRbqtLL3eNiU/exec';
 
+const CACHE_CONFIG = {
+  PUBLIC_KEY: 'quickpick_books_cache',
+  PUBLIC_TIME_KEY: 'quickpick_books_cache_time',
+  ADMIN_KEY: 'quick_pick_admin_books_cache',
+  ADMIN_TIME_KEY: 'quick_pick_admin_books_cache_time',
+  PUBLIC_TTL_MS: 5 * 60 * 1000, // 5 นาที (ข้อมูลหน้าเว็บทั่วไป)
+  ADMIN_TTL_MS: 2 * 60 * 1000   // 2 นาที (ข้อมูลหน้าแอดมิน)
+};
+
 // ==================== BOOK API ====================
 const BookAPI = {
+  _inflightPublicFetch: null,
+  _inflightAdminFetch: null,
 
   // Normalize Book Data
   normalizeBooks(data) {
@@ -84,33 +95,126 @@ const BookAPI = {
     return await this.parseResponse(response);
   },
 
-  // Fetch Published Books
-  async fetchFromServer() {
-    const url = new URL(APPS_SCRIPT_ENDPOINT);
-    url.searchParams.set('_t', String(Date.now()));
-    const response = await fetch(url.href, {
-      method: 'GET',
-      cache: 'no-store',
-      redirect: 'follow'
-    });
-    const result = await this.parseResponse(response);
-    return this.normalizeBooks(result.data);
+  // อ่าน Cache จาก Storage
+  _readCache(storage, dataKey, timeKey) {
+    try {
+      const raw = storage.getItem(dataKey);
+      const time = Number(storage.getItem(timeKey) || 0);
+      if (!raw) return null;
+      return {
+        data: JSON.parse(raw),
+        age: Date.now() - time
+      };
+    } catch {
+      return null;
+    }
   },
 
-  // Get Public Books
+  // บันทึก Cache ลง Storage
+  _writeCache(storage, dataKey, timeKey, data) {
+    try {
+      storage.setItem(dataKey, JSON.stringify(data));
+      storage.setItem(timeKey, String(Date.now()));
+    } catch (error) {
+      console.warn('ไม่สามารถบันทึก Cache:', error);
+    }
+  },
+
+  // Fetch Published Books (กันยิงซ้อนด้วย _inflightPublicFetch)
+  async fetchFromServer() {
+    if (this._inflightPublicFetch) {
+      return this._inflightPublicFetch;
+    }
+
+    this._inflightPublicFetch = (async () => {
+      try {
+        const url = new URL(APPS_SCRIPT_ENDPOINT);
+        url.searchParams.set('_t', String(Date.now()));
+        const response = await fetch(url.href, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow'
+        });
+        const result = await this.parseResponse(response);
+        const normalized = this.normalizeBooks(result.data);
+
+        // เก็บลง localStorage ไว้ใช้รอบหน้า
+        this._writeCache(
+          localStorage,
+          CACHE_CONFIG.PUBLIC_KEY,
+          CACHE_CONFIG.PUBLIC_TIME_KEY,
+          normalized
+        );
+        return normalized;
+      } finally {
+        this._inflightPublicFetch = null;
+      }
+    })();
+
+    return this._inflightPublicFetch;
+  },
+
+  // Get Public Books (โหลดไวด้วย Stale-While-Revalidate)
   async getAllBooks(options = {}) {
     if (options.admin === true) {
-      return await this.getAdminBooks();
+      return await this.getAdminBooks(options);
     }
+
+    if (options.forceRefresh !== true) {
+      const cached = this._readCache(
+        localStorage,
+        CACHE_CONFIG.PUBLIC_KEY,
+        CACHE_CONFIG.PUBLIC_TIME_KEY
+      );
+
+      if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
+        // ถ้า Cache เก่ากว่า 5 นาที ให้แอบดึงใหม่เบื้องหลัง โดยคืนค่าเก่าไปแสดงทันที
+        if (cached.age > CACHE_CONFIG.PUBLIC_TTL_MS) {
+          this.fetchFromServer().catch(err =>
+            console.warn('Background refresh failed:', err)
+          );
+        }
+        return cached.data;
+      }
+    }
+
     return await this.fetchFromServer();
   },
 
-  // Get All Books for Admin
-  async getAdminBooks() {
-    const result = await this.postAction({
-      action: 'list'
-    });
-    return this.normalizeBooks(result.data);
+  // Get All Books for Admin (มี Cache 2 นาทีใน sessionStorage)
+  async getAdminBooks(options = {}) {
+    if (options.forceRefresh !== true) {
+      const cached = this._readCache(
+        sessionStorage,
+        CACHE_CONFIG.ADMIN_KEY,
+        CACHE_CONFIG.ADMIN_TIME_KEY
+      );
+      if (cached && cached.age <= CACHE_CONFIG.ADMIN_TTL_MS) {
+        return cached.data;
+      }
+    }
+
+    if (this._inflightAdminFetch) {
+      return this._inflightAdminFetch;
+    }
+
+    this._inflightAdminFetch = (async () => {
+      try {
+        const result = await this.postAction({ action: 'list' });
+        const normalized = this.normalizeBooks(result.data);
+        this._writeCache(
+          sessionStorage,
+          CACHE_CONFIG.ADMIN_KEY,
+          CACHE_CONFIG.ADMIN_TIME_KEY,
+          normalized
+        );
+        return normalized;
+      } finally {
+        this._inflightAdminFetch = null;
+      }
+    })();
+
+    return this._inflightAdminFetch;
   },
 
   // Create Book
@@ -183,17 +287,19 @@ const BookAPI = {
     });
   },
 
-  // Refresh Books
+  // Refresh Books (บังคับดึงใหม่จาก Server)
   async refreshBooks() {
+    this.clearCache();
     return await this.fetchFromServer();
   },
 
-  // Remove Legacy Cache
+  // Clear All Cache
   clearCache() {
     try {
-      localStorage.removeItem('quickpick_books_cache');
-      localStorage.removeItem('quickpick_books_cache_time');
-      sessionStorage.removeItem('quick_pick_admin_books_cache');
+      localStorage.removeItem(CACHE_CONFIG.PUBLIC_KEY);
+      localStorage.removeItem(CACHE_CONFIG.PUBLIC_TIME_KEY);
+      sessionStorage.removeItem(CACHE_CONFIG.ADMIN_KEY);
+      sessionStorage.removeItem(CACHE_CONFIG.ADMIN_TIME_KEY);
     } catch (error) {
       console.warn('ไม่สามารถล้าง Cache:', error);
     }
