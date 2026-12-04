@@ -229,6 +229,43 @@
         <div class="pagination-controls" id="logsPaginationControls"></div>
       </div>
     </div>
+    
+    <!-- ==================== ADMIN ACTIVITY LOGS ==================== -->
+
+    <div class="admin-table-container">
+      <div class="table-toolbar">
+        <div style="font-size: 1.15rem; font-weight: 700;
+                    display: flex; align-items: center;
+                    gap: 8px; flex-wrap: wrap;">
+          <i class="fi fi-rr-shield-check"
+            style="color: #9b69d2;"></i>
+          <span>
+            บันทึกประวัติกิจกรรมผู้ดูแลระบบ (Admin Logs)
+          </span>
+          <span id="totalAdminAccountsBadge"
+                style="font-size: 0.85rem;
+                      font-weight: 500;
+                      color: var(--color-text-sub);">
+          </span>
+        </div>
+      </div>
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th>บัญชีผู้ดูแลระบบ</th>
+              <th style="width: 140px;">ประเภทบัญชี</th>
+              <th style="width: 150px;">จำนวนครั้ง</th>
+              <th style="width: 190px;">ช่องทางล่าสุด</th>
+              <th style="width: 185px;">กิจกรรมล่าสุดเมื่อ</th>
+            </tr>
+          </thead>
+          <tbody id="adminLogsTbody">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
 
   </main>
 
@@ -382,14 +419,31 @@
     }
 
     function updateAllStatsUI() {
+
+      const userVisits = rawVisits.filter(
+        visit => visit.accountType !== 'admin'
+      );
+      const adminVisits = rawVisits.filter(
+        visit => visit.accountType === 'admin'
+      );
+      // อัปเดตการ์ดและกราฟสถิติเดิม
       updateMetricsCards();
       renderHourlyChart(rawVisits);
-      groupedAccountLogs = groupVisitsByAccount(rawVisits);
-
-      const totalPages = Math.max(1, Math.ceil(groupedAccountLogs.length / LOGS_PER_PAGE));
-      if (currentLogsPage > totalPages) currentLogsPage = totalPages;
-
+      // จัดกลุ่มประวัติเฉพาะผู้ใช้ทั่วไป
+      groupedAccountLogs = groupVisitsByAccount(userVisits);
+      const totalPages = Math.max(
+        1,
+        Math.ceil(groupedAccountLogs.length / LOGS_PER_PAGE)
+      );
+      if (currentLogsPage > totalPages) {
+        currentLogsPage = totalPages;
+      }
+      // แสดงตารางผู้ใช้ทั่วไป
       renderAccountLogsTable();
+      // แสดงตารางผู้ดูแลระบบแยกต่างหาก
+      renderAdminLogsTable(
+        groupVisitsByAccount(adminVisits)
+      );
     }
 
     function updateMetricsCards() {
@@ -712,6 +766,44 @@
       `;
 
       pagControls.innerHTML = btnsHtml;
+    }
+
+    // ==================== RENDER ADMIN LOGS ====================
+    function renderAdminLogsTable(adminAccounts) {
+      const tbody = document.getElementById('adminLogsTbody');
+      const totalBadge = document.getElementById('totalAdminAccountsBadge');
+      if (!tbody) return;
+
+      if (totalBadge) {
+        totalBadge.textContent = `(ทั้งหมด ${adminAccounts.length.toLocaleString()} บัญชี)`;
+      }
+
+      if (adminAccounts.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="5" style="text-align: center; padding: 30px; color: var(--color-text-sub);">
+            ยังไม่มีบันทึกกิจกรรมของผู้ดูแลระบบ
+          </td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = adminAccounts.map(acc => {
+        const subInfo = [acc.username ? '@' + acc.username : '', acc.email]
+          .filter(Boolean).map(escapeHtml).join(' • ');
+
+        return `
+          <tr>
+            <td>
+              <div style="font-weight: 600;">${escapeHtml(acc.displayName)}</div>
+              <div style="font-size: 0.8rem; color: var(--color-text-sub);">${subInfo}</div>
+            </td>
+            <td><span class="account-badge admin">ผู้ดูแลระบบ</span></td>
+            <td><strong>${acc.visitCount.toLocaleString()}</strong> ครั้ง</td>
+            <td><code style="background: rgba(0,0,0,0.06); padding: 3px 8px; border-radius: 6px; font-size: 0.82rem;">${escapeHtml(acc.lastSource)}</code></td>
+            <td style="font-size: 0.85rem; color: var(--color-text-sub);">${formatDateTime(acc.lastVisitDate)}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function getPaginationNumbers(current, total) {

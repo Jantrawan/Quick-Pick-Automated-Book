@@ -331,7 +331,8 @@
   color: #15803d;
 }
 .status-badge.inactive,
-.action-btn-delete {
+.action-btn-delete,
+.action-btn-reject {
   background: #fee2e2;
   color: #b91c1c;
 }
@@ -363,7 +364,8 @@
 .action-btn-toggle:hover {
   background: #e5e7eb;
 }
-.action-btn-delete:hover {
+.action-btn-delete:hover,
+.action-btn-reject:hover {
   background: #dc2626;
   color: #fff;
 }
@@ -420,37 +422,171 @@
 
 /* ==================== DROPDOWN THEME ==================== */
 #statusFilterSelect,
-#bookForm .form-select {
+#bookForm .form-select,
+#reportStatusFilter {
   color-scheme: light;
   background-color: var(--color-bg-card);
   color: var(--color-text-main);
   cursor: pointer;
 }
 #statusFilterSelect option,
-#bookForm .form-select option {
+#bookForm .form-select option,
+#reportStatusFilter option {
   background-color: #fff;
   color: #333;
 }
 [data-theme="dark"] #statusFilterSelect,
-[data-theme="dark"] #bookForm .form-select {
+[data-theme="dark"] #bookForm .form-select,
+[data-theme="dark"] #reportStatusFilter {
   color-scheme: dark;
   color: #fff;
   border-color: var(--color-border);
 }
 [data-theme="dark"] #statusFilterSelect option,
-[data-theme="dark"] #bookForm .form-select option {
+[data-theme="dark"] #bookForm .form-select option,
+[data-theme="dark"] #reportStatusFilter option {
   background-color: #292630;
   color: #fff;
 }
 #statusFilterSelect:focus,
-#bookForm .form-select:focus {
+#bookForm .form-select:focus,
+#reportStatusFilter:focus {
   border-color: var(--color-purple);
   outline: none;
 }
 #statusFilterSelect:focus-visible,
-#bookForm .form-select:focus-visible {
+#bookForm .form-select:focus-visible,
+#reportStatusFilter:focus-visible,
+.moderation-actions .action-btn:focus-visible {
   outline: 2px solid var(--color-purple);
   outline-offset: 2px;
+}
+
+/* ==================== COMMENT MODERATION ==================== */
+.report-panel {
+  margin-top: 25px;
+}
+.moderation-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+}
+.moderation-actions .action-btn {
+  flex-shrink: 0;
+  width: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.moderation-actions .action-btn i {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+.moderation-actions .action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.action-btn-unspoiler {
+  background: #fef3c7;
+  color: #92400e;
+}
+.action-btn-unspoiler:hover {
+  background: #f59e0b;
+  color: #111;
+}
+.action-btn-approve {
+  background: #dcfce7;
+  color: #15803d;
+}
+.action-btn-approve:hover {
+  background: #15803d;
+  color: #fff;
+}
+.moderation-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.moderation-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.moderation-user img {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.report-pending,
+.report-approved,
+.report-rejected {
+  font-weight: 600;
+}
+.report-pending,
+.moderation-label {
+  color: #d97706;
+}
+.report-approved {
+  color: #16a34a;
+}
+.report-rejected {
+  color: #dc2626;
+}
+.moderation-label {
+  font-size: 0.78rem;
+}
+
+/* Comment Moderation Dark Mode */
+[data-theme="dark"] .action-btn-unspoiler {
+  background: #493a20;
+  color: #fcd34d;
+}
+[data-theme="dark"] .action-btn-unspoiler:hover {
+  background: #f59e0b;
+  color: #111;
+}
+[data-theme="dark"] .action-btn-approve {
+  background: #193d2b;
+  color: #86efac;
+}
+[data-theme="dark"] .action-btn-approve:hover {
+  background: #15803d;
+  color: #fff;
+}
+[data-theme="dark"] .moderation-actions .action-btn-delete,
+[data-theme="dark"] .action-btn-reject {
+  background: #48252b;
+  color: #fca5a5;
+}
+[data-theme="dark"] .moderation-actions .action-btn-delete:hover,
+[data-theme="dark"] .action-btn-reject:hover {
+  background: #dc2626;
+  color: #fff;
+}
+[data-theme="dark"] .report-pending,
+[data-theme="dark"] .moderation-label {
+  color: #fcd34d;
+}
+[data-theme="dark"] .report-approved {
+  color: #86efac;
+}
+[data-theme="dark"] .report-rejected {
+  color: #fca5a5;
 }
 
 /* ==================== CSV EXPORT ==================== */
@@ -513,11 +649,11 @@
 }
 .rating-bar-track,
 .rating-bar-fill {
-  height: 8px;
   border-radius: var(--radius-full);
 }
 .rating-bar-track {
   flex: 1;
+  height: 8px;
   background: var(--color-border);
   overflow: hidden;
 }
@@ -777,4 +913,131 @@
     padding: 0 9px;
     font-size: 0.8rem;
   }
+  .moderation-actions {
+    gap: 6px;
+  }
+  .moderation-actions .action-btn {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+}
+
+/* ==================== BOOK CONTENT EDITOR ==================== */
+
+.book-editor-wrapper {
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.book-editor-wrapper .ql-toolbar.ql-snow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+
+  background: rgba(157, 105, 210, 0.08);
+  border: 1px solid rgba(157, 105, 210, 0.25);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+
+  font-family: inherit;
+}
+
+.book-editor-wrapper .ql-container.ql-snow {
+  border: 1px solid rgba(157, 105, 210, 0.25);
+  border-radius: 0 0 10px 10px;
+
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+.book-editor-wrapper .ql-editor {
+  min-height: 320px;
+  max-height: 500px;
+  overflow-y: auto;
+  padding: 24px;
+
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+
+.book-editor-wrapper .ql-stroke {
+  stroke: var(--color-text-sub);
+}
+
+.book-editor-wrapper .ql-fill {
+  fill: var(--color-text-sub);
+}
+
+.book-editor-wrapper .ql-picker {
+  color: var(--color-text-sub);
+}
+
+.book-editor-wrapper .ql-editor.ql-blank::before {
+  color: var(--color-text-sub);
+  font-style: normal;
+}
+
+.book-editor-wrapper .ql-toolbar button:hover,
+.book-editor-wrapper .ql-toolbar button.ql-active {
+  background: rgba(157, 105, 210, 0.15);
+  border-radius: 5px;
+}
+
+.book-editor-hint {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-text-sub);
+  font-size: 0.8rem;
+}
+
+/* ==================== DARK MODE ==================== */
+
+[data-theme="dark"] .book-editor-wrapper .ql-picker-options {
+  background: #25212d;
+  border-color: #50445f;
+}
+
+/* ==================== MOBILE ==================== */
+
+@media (max-width: 600px) {
+  .book-editor-wrapper .ql-editor {
+    min-height: 250px;
+    padding: 16px;
+  }
+}
+
+.form-group.full-width {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+.book-editor-wrapper {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.book-editor-wrapper .ql-container {
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+}
+
+.book-editor-wrapper .ql-editor {
+  min-height: 320px;
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.book-editor-hint {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
 }

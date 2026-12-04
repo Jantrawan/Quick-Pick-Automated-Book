@@ -198,7 +198,12 @@ function renderBookDetails(book) {
 
   if (titleMetaEl) titleMetaEl.textContent = `เรื่อง : ${book.title || ''} / ${book.author || ''}`;
   if (headingEl) headingEl.textContent = book.excerpt_type || 'คำโปรย';
-  if (textEl) textEl.textContent = book.content || 'ไม่มีเนื้อหาตัวอย่าง';
+  if (textEl) {
+    renderFormattedBookContent(
+      textEl,
+      book.content || 'ไม่มีเนื้อหาตัวอย่าง'
+    );
+  }
 
   const coverWrapEl = document.getElementById('bookCoverWrapper');
   const cardTitleEl = document.getElementById('cardBookTitle');
@@ -705,3 +710,82 @@ document.addEventListener('keydown', event => {
     submitButton.click();
   }
 });
+
+// ==================== RENDER FORMATTED CONTENT ====================
+
+function renderFormattedBookContent(element, content) {
+  const prefix = 'QP_RICH_V1:';
+  const raw = String(content ?? '');
+
+  element.replaceChildren();
+
+  // รองรับหนังสือเดิม
+  if (!raw.startsWith(prefix)) {
+    element.textContent = raw;
+    return;
+  }
+
+  try {
+    const delta = JSON.parse(raw.slice(prefix.length));
+
+    if (!Array.isArray(delta.ops)) {
+      throw new Error('Invalid content format');
+    }
+
+    let paragraph = document.createElement('div');
+    paragraph.className = 'reader-paragraph';
+
+    const allowedAlignments = [
+      'left',
+      'center',
+      'right',
+      'justify'
+    ];
+
+    delta.ops.forEach(op => {
+      if (typeof op.insert !== 'string') return;
+
+      const parts = op.insert.split('\n');
+
+      parts.forEach((part, index) => {
+        paragraph.appendChild(
+          document.createTextNode(part)
+        );
+
+        if (index < parts.length - 1) {
+          const alignment = op.attributes?.align;
+          const indent = Number(
+            op.attributes?.indent || 0
+          );
+
+          paragraph.style.textAlign =
+            allowedAlignments.includes(alignment)
+              ? alignment
+              : 'left';
+
+          paragraph.style.paddingLeft =
+            `${Math.min(8, Math.max(0, indent || 0)) * 2}em`;
+
+          if (!paragraph.textContent) {
+            paragraph.appendChild(
+              document.createElement('br')
+            );
+          }
+
+          element.appendChild(paragraph);
+
+          paragraph = document.createElement('div');
+          paragraph.className = 'reader-paragraph';
+        }
+      });
+    });
+
+    if (paragraph.textContent) {
+      element.appendChild(paragraph);
+    }
+
+  } catch (error) {
+    console.error('Render content error:', error);
+    element.textContent = 'ไม่สามารถแสดงเนื้อหาตัวอย่างได้';
+  }
+}

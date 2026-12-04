@@ -173,6 +173,11 @@
   letter-spacing: 0.2px;
   font-family: var(--font-body);
   color: inherit;
+
+  /* รักษาการขึ้นบรรทัดและย่อหน้าตามฐานข้อมูล */
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 /* ====================================================================

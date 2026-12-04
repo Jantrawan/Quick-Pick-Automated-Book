@@ -7,18 +7,6 @@
   <title>จัดการความคิดเห็น | Quick-Pick Automated Book</title>
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/admin.css">
-  <style>
-    .report-panel { margin-top: 25px; }
-    .moderation-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .moderation-actions button { cursor: pointer; font-family: inherit; padding: 6px 10px; }
-    .moderation-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .moderation-user { display: flex; align-items: center; gap: 8px; }
-    .moderation-user img { width: 30px; height: 30px; object-fit: cover; border-radius: 50%; }
-    .report-pending { color: #d97706; font-weight: 600; }
-    .report-approved { color: #16a34a; font-weight: 600; }
-    .report-rejected { color: #dc2626; font-weight: 600; }
-    .moderation-label { font-size: .78rem; color: #d97706; }
-  </style>
 </head>
 <body>
   <nav class="navbar" id="mainNavbar"></nav>
@@ -39,7 +27,6 @@
       <a href="admin-stats.html" class="admin-subnav-link">สถิติการใช้งาน</a>
       <a href="admin-comments.html" class="admin-subnav-link active">จัดการความคิดเห็น</a>
     </nav>
-
     <!-- ความคิดเห็นทั้งหมด -->
     <section class="admin-table-container">
       <div class="table-toolbar">
@@ -68,7 +55,6 @@
         </table>
       </div>
     </section>
-
     <!-- รายงานความคิดเห็น -->
     <section class="admin-table-container report-panel">
       <div class="table-toolbar">
@@ -76,7 +62,7 @@
           <strong><i class="fi fi-rr-flag"></i> รายงานความคิดเห็นและสปอยล์</strong>
           <span class="status-badge" id="reportCountBadge">0 รายงาน</span>
         </div>
-        <select id="reportStatusFilter" class="form-input"
+        <select id="reportStatusFilter" class="form-select"
           style="max-width:180px" onchange="renderReportsTable()">
           <option value="pending">รอตรวจสอบ</option>
           <option value="all">ทั้งหมด</option>
@@ -123,7 +109,7 @@
       '"': '&quot;', "'": '&#39;'
     }[c]));
 
-    // ตรวจสอบสิทธิ์แอดมินจริงจาก Firebase
+    // ตรวจสอบสิทธิ์แอดมินจาก Firebase
     document.addEventListener('DOMContentLoaded', () => {
       firebaseAuth.onAuthStateChanged(async user => {
         unsubscribeComments?.();
@@ -206,10 +192,15 @@
             </td>
             <td>${Array.isArray(item.likedBy) ? item.likedBy.length : 0}</td>
             <td><div class="moderation-actions">
-              <button class="action-btn action-btn-delete"
-                data-action="delete" data-id="${escapeHtml(item.id)}">ลบ</button>
-              ${item.isSpoiler ? `<button data-action="unspoiler"
-                data-id="${escapeHtml(item.id)}">ยกเลิกสปอยล์</button>` : ''}
+              ${item.isSpoiler ? `
+                <button type="button" class="action-btn action-btn-unspoiler"
+                  data-action="unspoiler" data-id="${escapeHtml(item.id)}">
+                  <i class="fi fi-rr-eye"></i> ยกเลิกสปอยล์
+                </button>` : ''}
+              <button type="button" class="action-btn action-btn-delete"
+                data-action="delete" data-id="${escapeHtml(item.id)}">
+                <i class="fi fi-rr-trash"></i> ลบ
+              </button>
             </div></td>
           </tr>`).join('')
         : '<tr><td colspan="5">ไม่พบความคิดเห็น</td></tr>';
@@ -233,11 +224,16 @@
             <td class="report-${escapeHtml(item.status)}">${labels[item.status] || ''}</td>
             <td><div class="moderation-actions">
               ${item.status === 'pending' ? `
-                ${comment ? `<button class="btn-yellow" data-action="approve"
-                  data-id="${escapeHtml(item.id)}">
-                  ${item.type === 'spoiler' ? 'อนุมัติสปอยล์' : 'อนุมัติและลบ'}
-                </button>` : ''}
-                <button data-action="reject" data-id="${escapeHtml(item.id)}">ปฏิเสธ</button>
+                ${comment ? `
+                  <button type="button" class="action-btn action-btn-approve"
+                    data-action="approve" data-id="${escapeHtml(item.id)}">
+                    <i class="fi fi-rr-check"></i>
+                    ${item.type === 'spoiler' ? 'อนุมัติสปอยล์' : 'อนุมัติและลบ'}
+                  </button>` : ''}
+                <button type="button" class="action-btn action-btn-reject"
+                  data-action="reject" data-id="${escapeHtml(item.id)}">
+                  <i class="fi fi-rr-cross-small"></i> ปฏิเสธ
+                </button>
               ` : '-'}
             </div></td>
           </tr>`;
@@ -269,7 +265,7 @@
 
     // การกดปุ่มจัดการ
     document.addEventListener('click', async event => {
-      const button = event.target.closest('button[data-action]');
+      const button = event.target.closest('.moderation-actions button[data-action]');
       if (!button || button.disabled) return;
       const id = button.dataset.id;
       button.disabled = true;
