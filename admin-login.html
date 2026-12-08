@@ -142,7 +142,8 @@
           name: p.name,
           email: result.user.email,
           avatar: p.photoURL,
-          role: 'admin'
+          role: 'admin',
+          isMainAdmin: p.isMainAdmin === true
         });
         window.location.replace('admin.html');
       } catch (err) {

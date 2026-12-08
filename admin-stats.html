@@ -56,6 +56,9 @@
       <a href="admin-comments.html" class="admin-subnav-link">
         <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
       </a>
+      <a href="admin-users.html" class="admin-subnav-link" id="subnavUsersLink" style="display: none;">
+        <i class="fi fi-rr-users-alt"></i> จัดการสิทธิ์ผู้ใช้
+      </a>
     </nav>
 
     <!-- 4 Real Metric Cards -->
@@ -330,15 +333,20 @@
           }
 
           const p = userDoc.data();
+          const isMainAdmin = p.isMainAdmin === true;
           AppState.setUser({
             uid: firebaseUser.uid,
             username: p.username || 'admin',
             name: p.name || 'ผู้ดูแลระบบหอสมุด',
             email: firebaseUser.email,
             avatar: firebaseUser.photoURL || p.photoURL || null,
-            role: 'admin'
+            role: 'admin',
+            isMainAdmin
           });
           if (typeof renderNavbar === 'function') renderNavbar();
+
+          const subnavUsersLink = document.getElementById('subnavUsersLink');
+          if (subnavUsersLink) subnavUsersLink.style.display = isMainAdmin ? '' : 'none';
 
           authStatus.style.display = 'none';
           wrapper.style.display = '';

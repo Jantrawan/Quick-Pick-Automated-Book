@@ -50,6 +50,11 @@ const AppState = {
     return !!(user && user.role === 'admin');
   },
 
+  isMainAdmin() {
+    const user = this.getUser();
+    return !!(user && user.role === 'admin' && user.isMainAdmin === true);
+  },
+
   isMember() {
     const user = this.getUser();
     return user !== null;

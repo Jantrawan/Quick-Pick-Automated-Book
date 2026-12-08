@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการสิทธิ์ผู้ดูแลระบบ | Quick-Pick Automated Book</title>
+
+  <!-- CSS Separation -->
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <style>
+    .user-manage-info {
+      background: rgba(217, 131, 242, 0.08);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .user-manage-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .manage-action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-bg-card);
+    }
+    .manage-action-desc {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .manage-action-desc strong {
+      font-size: 0.95rem;
+    }
+    .manage-action-desc span {
+      font-size: 0.82rem;
+      color: var(--color-text-sub);
+    }
+    .badge-blocked {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #fee2e2;
+      color: #b91c1c;
+      margin-left: 6px;
+    }
+    [data-theme="dark"] .badge-blocked {
+      background: #48252b;
+      color: #fca5a5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Header & Navbar -->
+  <nav class="navbar" id="mainNavbar"></nav>
+
+  <!-- ซ่อนเนื้อหาจนกว่าจะตรวจสอบสิทธิ์แอดมินหลักผ่าน -->
+  <div id="adminAuthStatus" style="text-align: center; padding: 60px 20px;">
+    กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบหลัก...
+  </div>
+
+  <main class="admin-wrapper" id="adminUsersWrapper" style="display: none;">
+    <!-- Header -->
+    <header class="admin-header">
+      <div class="admin-title-group">
+        <h1>
+          <i class="fi fi-rr-users-alt" style="color: var(--color-purple);"></i>
+          จัดการสิทธิ์ผู้ใช้งานและผู้ดูแลระบบ
+        </h1>
+        <p>เพิ่มบัญชีแอดมินรอง จัดการสิทธิ์ ระงับการใช้งาน และดูแลบัญชีผู้ใช้ทั้งหมด (เฉพาะแอดมินหลัก)</p>
+      </div>
+      <div class="admin-top-actions">
+        <a href="admin.html" class="btn-outline"><i class="fi fi-rr-arrow-left"></i> กลับหน้าหลักแอดมิน</a>
+        <a href="index.html" class="btn-yellow"><i class="fi fi-rr-eye"></i> ดูหน้าเว็บจริง</a>
+      </div>
+    </header>
+
+    <!-- Subnav Links Bar -->
+    <nav class="admin-subnav-bar">
+      <a href="admin.html" class="admin-subnav-link">
+        <i class="fi fi-rr-apps"></i> หน้าหลักผู้ดูแล
+      </a>
+      <a href="admin-books.html" class="admin-subnav-link">
+        <i class="fi fi-rr-book-alt"></i> จัดการรายการหนังสือ
+      </a>
+      <a href="admin-stats.html" class="admin-subnav-link">
+        <i class="fi fi-rr-chart-histogram"></i> สถิติการใช้งาน
+      </a>
+      <a href="admin-comments.html" class="admin-subnav-link">
+        <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
+      </a>
+      <a href="admin-users.html" class="admin-subnav-link active">
+        <i class="fi fi-rr-users-alt"></i> จัดการสิทธิ์ผู้ใช้
+      </a>
+    </nav>
+
+    <!-- Summary Cards -->
+    <div class="stats-cards-grid">
+      <div class="stat-card">
+        <div class="stat-icon">
+          <i class="fi fi-rr-users"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="totalUsersCount">0</div>
+          <div class="stat-label">บัญชีผู้ใช้ทั้งหมด</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #8c3b9b; background: var(--color-purple-light);">
+          <i class="fi fi-rr-shield-check"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="subAdminsCount">0</div>
+          <div class="stat-label">แอดมินรอง (Sub-Admin)</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #0284c7; background: #e0f2fe;">
+          <i class="fi fi-rr-user"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="membersCount">0</div>
+          <div class="stat-label">สมาชิกทั่วไป</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon" style="color: #b91c1c; background: #fee2e2;">
+          <i class="fi fi-rr-ban"></i>
+        </div>
+        <div class="stat-info">
+          <div class="stat-value" id="blockedUsersCount">0</div>
+          <div class="stat-label">บัญชีที่ถูกระงับ</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users Table Container -->
+    <section class="admin-table-container">
+      <div class="table-toolbar books-toolbar">
+        <div class="books-toolbar-title">
+          <span>รายชื่อบัญชีในระบบ</span>
+          <span class="status-badge active" id="usersFilteredBadge">0 บัญชี</span>
+        </div>
+        <div class="books-toolbar-actions">
+          <select id="roleFilterSelect" class="form-select" onchange="applyUsersFilter()">
+            <option value="all">สิทธิ์: ทั้งหมด</option>
+            <option value="admin">แอดมินทั้งหมด</option>
+            <option value="sub_admin">แอดมินรองเท่านั้น</option>
+            <option value="member">สมาชิกทั่วไปเท่านั้น</option>
+            <option value="blocked">บัญชีที่ถูกระงับ</option>
+          </select>
+          <input type="search" id="userSearchInput" class="form-input"
+            placeholder="ค้นหาชื่อ, @username, อีเมล..."
+            oninput="applyUsersFilter()">
+          <button type="button" class="btn-yellow btn-add-book-fit" onclick="openAddAdminModal()">
+            <i class="fi fi-rr-user-add"></i> เพิ่มบัญชีแอดมิน
+          </button>
+        </div>
+      </div>
+
+      <div class="data-table-wrapper">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th>ผู้ใช้งาน</th>
+              <th>อีเมล</th>
+              <th style="width: 170px;">ระดับสิทธิ์ / สถานะ</th>
+              <th style="width: 180px;">การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersTbody">
+            <tr>
+              <td colspan="4" style="text-align: center; padding: 40px; color: var(--color-text-sub);">
+                <div class="admin-loading-spinner" role="status" aria-label="กำลังโหลด"></div>
+                <div style="margin-top: 10px;">กำลังดึงรายชื่อผู้ใช้งานจาก Firebase...</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dynamic Footer -->
+  <footer class="site-footer" id="mainFooter"></footer>
+
+  <!-- Firebase SDKs & Config -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+
+  <!-- JS Separation -->
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/common.js"></script>
+
+  <script>
+    let allUsersList = [];
+    let unsubscribeUsers = null;
+    let currentMainAdminUid = null;
+
+    const escapeHtml = (val) => String(val ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    function getModalRoot() {
+      let root = document.getElementById('commonModalRoot');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'commonModalRoot';
+        document.body.appendChild(root);
+      }
+      return root;
+    }
+
+    function safeCloseModal() {
+      if (typeof closeCommonModal === 'function') {
+        closeCommonModal();
+      } else {
+        const root = document.getElementById('commonModalRoot');
+        if (root) root.innerHTML = '';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const wrapper = document.getElementById('adminUsersWrapper');
+      const authStatus = document.getElementById('adminAuthStatus');
+
+      if (typeof firebaseAuth === 'undefined' || typeof firebaseDb === 'undefined' || !firebaseAuth || !firebaseDb) {
+        authStatus.textContent = 'ไม่สามารถเชื่อมต่อ Firebase ได้';
+        return;
+      }
+
+      firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+        unsubscribeUsers?.();
+
+        if (!firebaseUser) {
+          AppState.logout();
+          window.location.replace('admin-login.html');
+          return;
+        }
+
+        try {
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+          const userData = userDoc.exists ? userDoc.data() : null;
+
+          if (!userData || userData.role !== 'admin') {
+            await firebaseAuth.signOut();
+            AppState.logout();
+            window.location.replace('admin-login.html');
+            return;
+          }
+
+          // ป้องกันแอดมินรองเข้าหน้านี้โดยตรง
+          if (userData.isMainAdmin !== true) {
+            window.location.replace('admin.html');
+            return;
+          }
+
+          currentMainAdminUid = firebaseUser.uid;
+          AppState.setUser({
+            uid: firebaseUser.uid,
+            username: userData.username || 'admin',
+            name: userData.name || 'ผู้ดูแลระบบหลัก',
+            email: firebaseUser.email,
+            avatar: firebaseUser.photoURL || userData.photoURL || null,
+            role: 'admin',
+            isMainAdmin: true
+          });
+
+          if (typeof renderNavbar === 'function') renderNavbar();
+
+          authStatus.style.display = 'none';
+          wrapper.style.display = '';
+
+          subscribeUsersList();
+        } catch (err) {
+          console.error('Main admin verification error:', err);
+          authStatus.textContent = 'ตรวจสอบสิทธิ์ไม่สำเร็จ: ' + (err.code || err.message);
+        }
+      });
+    });
+
+    function subscribeUsersList() {
+      unsubscribeUsers = firebaseDb.collection('users').onSnapshot((snap) => {
+        allUsersList = snap.docs.map(doc => ({
+          uid: doc.id,
+          ...doc.data()
+        }));
+
+        // เรียงลำดับ: แอดมินหลัก -> แอดมินรอง -> สมาชิกทั่วไป
+        allUsersList.sort((a, b) => {
+          const rank = (u) => u.isMainAdmin === true ? 0 : (u.role === 'admin' ? 1 : 2);
+          const diff = rank(a) - rank(b);
+          if (diff !== 0) return diff;
+          return String(a.name || a.username || '').localeCompare(String(b.name || b.username || ''), 'th');
+        });
+
+        updateSummaryCards();
+        applyUsersFilter();
+      }, (err) => {
+        console.error('Load users error:', err);
+        document.getElementById('adminUsersTbody').innerHTML = `
+          <tr><td colspan="4" style="text-align: center; padding: 36px; color: #ef4444;">
+            ไม่สามารถโหลดรายชื่อผู้ใช้งานได้ (${escapeHtml(err.code || err.message)})
+          </td></tr>
+        `;
+      });
+    }
+
+    function updateSummaryCards() {
+      const subAdmins = allUsersList.filter(u => u.role === 'admin' && u.isMainAdmin !== true).length;
+      const members = allUsersList.filter(u => u.role !== 'admin').length;
+      const blocked = allUsersList.filter(u => u.isBlocked === true).length;
+
+      document.getElementById('totalUsersCount').textContent = allUsersList.length.toLocaleString();
+      document.getElementById('subAdminsCount').textContent = subAdmins.toLocaleString();
+      document.getElementById('membersCount').textContent = members.toLocaleString();
+      document.getElementById('blockedUsersCount').textContent = blocked.toLocaleString();
+    }
+
+    function applyUsersFilter() {
+      const keyword = (document.getElementById('userSearchInput')?.value || '').trim().toLowerCase();
+      const roleFilter = document.getElementById('roleFilterSelect')?.value || 'all';
+
+      let filtered = [...allUsersList];
+
+      if (roleFilter === 'admin') {
+        filtered = filtered.filter(u => u.role === 'admin');
+      } else if (roleFilter === 'sub_admin') {
+        filtered = filtered.filter(u => u.role === 'admin' && u.isMainAdmin !== true);
+      } else if (roleFilter === 'member') {
+        filtered = filtered.filter(u => u.role !== 'admin');
+      } else if (roleFilter === 'blocked') {
+        filtered = filtered.filter(u => u.isBlocked === true);
+      }
+
+      if (keyword) {
+        filtered = filtered.filter(u =>
+          String(u.name || '').toLowerCase().includes(keyword) ||
+          String(u.username || '').toLowerCase().includes(keyword) ||
+          String(u.email || '').toLowerCase().includes(keyword)
+        );
+      }
+
+      const badge = document.getElementById('usersFilteredBadge');
+      if (badge) {
+        badge.textContent = filtered.length === allUsersList.length
+          ? `${filtered.length} บัญชี`
+          : `${filtered.length} / ${allUsersList.length} บัญชี`;
+      }
+
+      renderUsersTable(filtered);
+    }
+
+    function renderUsersTable(users) {
+      const tbody = document.getElementById('adminUsersTbody');
+      if (!tbody) return;
+
+      if (users.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="4" style="text-align: center; padding: 36px; color: var(--color-text-sub);">
+            ไม่พบบัญชีผู้ใช้งานที่ตรงกับเงื่อนไข
+          </td></tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = users.map(u => {
+        const isMain = u.isMainAdmin === true;
+        const isSubAdmin = u.role === 'admin' && !isMain;
+        const isBlocked = u.isBlocked === true;
+        const displayName = u.name || u.username || 'ไม่ระบุชื่อ';
+        const avatarUrl = u.photoURL || u.avatar || '';
+        const hasValidAvatar = /^https?:\/\//i.test(avatarUrl) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(avatarUrl);
+
+        let roleBadge = '<span class="account-badge member">สมาชิกทั่วไป</span>';
+        if (isMain) {
+          roleBadge = '<span class="account-badge admin" style="background: #fef3c7; color: #92400e;">แอดมินหลัก</span>';
+        } else if (isSubAdmin) {
+          roleBadge = '<span class="account-badge admin">แอดมินรอง</span>';
+        }
+
+        const blockedTag = isBlocked
+          ? '<span class="badge-blocked"><i class="fi fi-rr-ban"></i> ถูกระงับ</span>'
+          : '';
+
+        let actionHtml = '';
+        if (isMain || u.uid === currentMainAdminUid) {
+          actionHtml = '<span style="font-size: 0.84rem; color: var(--color-text-sub);">บัญชีหลัก (ล็อกสิทธิ์)</span>';
+        } else {
+          actionHtml = `
+            <div class="moderation-actions">
+              <button type="button" class="action-btn action-btn-edit"
+                onclick="openManageUserModal('${escapeHtml(u.uid)}')">
+                <i class="fi fi-rr-settings-sliders"></i> จัดการสิทธิ์
+              </button>
+            </div>
+          `;
+        }
+
+        return `
+          <tr style="${isBlocked ? 'opacity: 0.72;' : ''}">
+            <td>
+              <div class="moderation-user">
+                ${hasValidAvatar
+                  ? `<img src="${escapeHtml(avatarUrl)}" alt="โปรไฟล์">`
+                  : '<i class="fi fi-rr-user" style="font-size: 1.2rem; color: var(--color-text-sub);"></i>'}
+                <div>
+                  <div style="font-weight: 600;">${escapeHtml(displayName)}</div>
+                  <div style="font-size: 0.8rem; color: var(--color-text-sub);">@${escapeHtml(u.username || '-')}</div>
+                </div>
+              </div>
+            </td>
+            <td style="font-size: 0.88rem;">${escapeHtml(u.email || '-')}</td>
+            <td>${roleBadge}${blockedTag}</td>
+            <td>${actionHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ====================================================================
+    // 1. MODAL: จัดการสิทธิ์บัญชี (ผู้ใช้ธรรมดา / แอดมินรอง)
+    // ====================================================================
+    function openManageUserModal(uid) {
+      const user = allUsersList.find(u => u.uid === uid);
+      if (!user || user.isMainAdmin === true) return;
+
+      const isSubAdmin = user.role === 'admin';
+      const isBlocked = user.isBlocked === true;
+      const displayName = user.name || user.username || 'ไม่ระบุชื่อ';
+      const root = getModalRoot();
+
+      root.innerHTML = `
+        <div class="modal-backdrop show">
+          <div class="modal-card" style="max-width: 540px; max-height: 90vh; overflow-y: auto;">
+            <button type="button" class="modal-close-btn" onclick="safeCloseModal()">
+              <i class="fi fi-rr-cross"></i>
+            </button>
+            <h2 style="margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+              <i class="fi fi-rr-settings-sliders" style="color: var(--color-purple);"></i>
+              ${isSubAdmin ? 'จัดการบัญชีแอดมินรอง' : 'จัดการสิทธิ์ผู้ใช้งาน'}
+            </h2>
+            <p style="color: var(--color-text-sub); font-size: 0.88rem; margin-bottom: 18px;">
+              เลือกดำเนินการกับบัญชีนี้ได้ทันที
+            </p>
+
+            <div class="user-manage-info">
+              <div style="font-weight: 700; font-size: 1.05rem;">
+                ${escapeHtml(displayName)}
+                ${isBlocked ? '<span class="badge-blocked">ถูกระงับการใช้งาน</span>' : ''}
+              </div>
+              <div style="font-size: 0.86rem; color: var(--color-text-sub);">
+                ชื่อบัญชี: <strong>@${escapeHtml(user.username || '-')}</strong> • อีเมล: <strong>${escapeHtml(user.email || '-')}</strong>
+              </div>
+              <div style="font-size: 0.86rem; color: var(--color-text-sub);">
+                สิทธิ์ปัจจุบัน: <strong>${isSubAdmin ? 'แอดมินรอง (Sub-Admin)' : 'สมาชิกทั่วไป'}</strong>
+              </div>
+            </div>
+
+            <div class="user-manage-actions">
+              <!-- บล็อก / ปลดบล็อก -->
+              <div class="manage-action-row">
+                <div class="manage-action-desc">
+                  <strong>${isBlocked ? 'ปลดบล็อกการใช้งาน' : 'บล็อกการใช้งานบัญชีนี้'}</strong>
+                  <span>${isBlocked ? 'คืนสิทธิ์ให้บัญชีนี้กลับมาใช้งานระบบได้ตามปกติ' : 'ระงับการใช้งานบัญชีนี้ชั่วคราว'}</span>
+                </div>
+                <button type="button" class="action-btn ${isBlocked ? 'action-btn-approve' : 'action-btn-unspoiler'}"
+                  onclick="toggleBlockUser('${escapeHtml(user.uid)}', ${!isBlocked}, this)">
+                  <i class="fi ${isBlocked ? 'fi-rr-check' : 'fi-rr-ban'}"></i>
+                  ${isBlocked ? 'ปลดบล็อก' : 'บล็อกบัญชี'}
+                </button>
+              </div>
+
+              <!-- ส่งอีเมลรีเซ็ตรหัสผ่าน -->
+              <div class="manage-action-row">
+                <div class="manage-action-desc">
+                  <strong>ส่งอีเมลรีเซ็ตรหัสผ่าน</strong>
+                  <span>ส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมลของผู้ใช้โดยตรง</span>
+                </div>
+                <button type="button" class="action-btn action-btn-toggle"
+                  onclick="sendResetPasswordAction('${escapeHtml(user.email || '')}', this)">
+                  <i class="fi fi-rr-envelope"></i> ส่งลิงก์รีเซ็ต
+                </button>
+              </div>
+
+              ${isSubAdmin ? `
+                <!-- แอดมินรอง: ปุ่มลบสิทธิ์แอดมิน (แทนลบบัญชี) -->
+                <div class="manage-action-row" style="border-color: rgba(220, 38, 38, 0.35);">
+                  <div class="manage-action-desc">
+                    <strong style="color: #dc2626;">ลบสิทธิ์แอดมิน</strong>
+                    <span>ถอดถอนสิทธิ์แอดมินรองและปรับกลับเป็นสมาชิกทั่วไป (ไม่ลบบัญชี)</span>
+                  </div>
+                  <button type="button" class="action-btn action-btn-delete"
+                    onclick="revokeSubAdminRole('${escapeHtml(user.uid)}', '${escapeHtml(displayName).replace(/'/g, "\\'")}', this)">
+                    <i class="fi fi-rr-user-remove"></i> ลบสิทธิ์แอดมิน
+                  </button>
+                </div>
+              ` : `
+                <!-- ผู้ใช้ธรรมดา: ปุ่มลบบัญชี -->
+                <div class="manage-action-row" style="border-color: rgba(220, 38, 38, 0.35);">
+                  <div class="manage-action-desc">
+                    <strong style="color: #dc2626;">ลบบัญชีผู้ใช้</strong>
+                    <span>ลบข้อมูลบัญชีและชื่อผู้ใช้นี้ออกจากฐานข้อมูลระบบอย่างถาวร</span>
+                  </div>
+                  <button type="button" class="action-btn action-btn-delete"
+                    onclick="deleteNormalUser('${escapeHtml(user.uid)}', '${escapeHtml(user.usernameLower || user.username || '')}', '${escapeHtml(displayName).replace(/'/g, "\\'")}', this)">
+                    <i class="fi fi-rr-trash"></i> ลบบัญชี
+                  </button>
+                </div>
+              `}
+            </div>
+
+            <div class="form-actions" style="margin-top: 22px;">
+              <button type="button" class="btn-outline" onclick="safeCloseModal()">ปิดหน้าต่าง</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function toggleBlockUser(uid, nextBlocked, btnEl) {
+      const msg = nextBlocked
+        ? 'ยืนยันการบล็อกการใช้งานบัญชีนี้ใช่หรือไม่?'
+        : 'ยืนยันการปลดบล็อกบัญชีนี้ใช่หรือไม่?';
+      if (!confirm(msg)) return;
+
+      if (btnEl) btnEl.disabled = true;
+      try {
+        await firebaseDb.collection('users').doc(uid).update({
+          isBlocked: nextBlocked
+        });
+        showToast(nextBlocked ? 'บล็อกการใช้งานบัญชีเรียบร้อยแล้ว' : 'ปลดบล็อกบัญชีเรียบร้อยแล้ว', 'success');
+        safeCloseModal();
+      } catch (err) {
+        console.error('Toggle block error:', err);
+        showToast('ดำเนินการไม่สำเร็จ: ' + (err.code || err.message), 'error');
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    async function sendResetPasswordAction(email, btnEl) {
+      if (!email) {
+        showToast('ไม่พบอีเมลของบัญชีนี้', 'error');
+        return;
+      }
+      if (!confirm(`ต้องการส่งอีเมลรีเซ็ตรหัสผ่านไปยัง "${email}" ใช่หรือไม่?`)) return;
+
+      if (btnEl) btnEl.disabled = true;
+      try {
+        await firebaseAuth.sendPasswordResetEmail(email);
+        showToast(`ส่งลิงก์รีเซ็ตรหัสผ่านไปยัง ${email} เรียบร้อยแล้ว`, 'success');
+      } catch (err) {
+        console.error('Reset password error:', err);
+        showToast('ส่งอีเมลไม่สำเร็จ: ' + (err.code || err.message), 'error');
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    async function revokeSubAdminRole(uid, displayName, btnEl) {
+      if (!confirm(`ยืนยันการลบสิทธิ์แอดมินของ "${displayName}" กลับเป็นสมาชิกทั่วไป?`)) return;
+
+      if (btnEl) btnEl.disabled = true;
+      try {
+        await firebaseDb.collection('users').doc(uid).update({
+          role: 'member'
+        });
+        showToast(`ลบสิทธิ์แอดมินของ "${displayName}" เรียบร้อยแล้ว`, 'success');
+        safeCloseModal();
+      } catch (err) {
+        console.error('Revoke admin error:', err);
+        showToast('ลบสิทธิ์ไม่สำเร็จ: ' + (err.code || err.message), 'error');
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    async function deleteNormalUser(uid, usernameLower, displayName, btnEl) {
+      if (!confirm(`คำเตือน: คุณต้องการลบบัญชี "${displayName}" ออกจากระบบใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`)) return;
+
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const batch = firebaseDb.batch();
+        batch.delete(firebaseDb.collection('users').doc(uid));
+        const cleanUsername = String(usernameLower || '').trim().toLowerCase();
+        if (cleanUsername) {
+          batch.delete(firebaseDb.collection('usernames').doc(cleanUsername));
+        }
+        await batch.commit();
+        showToast(`ลบบัญชี "${displayName}" ออกจากระบบเรียบร้อยแล้ว`, 'success');
+        safeCloseModal();
+      } catch (err) {
+        console.error('Delete user error:', err);
+        showToast('ลบบัญชีไม่สำเร็จ: ' + (err.code || err.message), 'error');
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    // ====================================================================
+    // 2. MODAL: เพิ่มบัญชีแอดมินรองใหม่
+    // ====================================================================
+    function openAddAdminModal() {
+      const root = getModalRoot();
+      root.innerHTML = `
+        <div class="modal-backdrop show">
+          <div class="modal-card" style="max-width: 520px; max-height: 90vh; overflow-y: auto;">
+            <button type="button" class="modal-close-btn" onclick="safeCloseModal()">
+              <i class="fi fi-rr-cross"></i>
+            </button>
+            <h2 style="margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+              <i class="fi fi-rr-user-add" style="color: var(--color-purple);"></i>
+              เพิ่มบัญชีแอดมินรองใหม่
+            </h2>
+            <p style="color: var(--color-text-sub); font-size: 0.88rem; margin-bottom: 20px;">
+              สร้างบัญชีแอดมินรองสำหรับจัดการหนังสือ สถิติ และความคิดเห็น (สามารถเปลี่ยนรหัสผ่านเองได้ในหน้าโปรไฟล์)
+            </p>
+
+            <form id="addAdminForm" onsubmit="submitAddAdminForm(event)">
+              <div style="display: flex; flex-direction: column; gap: 14px;">
+                <div class="form-group">
+                  <label class="form-label" for="newAdminName">ชื่อที่แสดง (Display Name) *</label>
+                  <input type="text" id="newAdminName" class="form-input" placeholder="เช่น บรรณารักษ์ฝ่ายบริการ" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="newAdminUsername">ชื่อบัญชี (Username) *</label>
+                  <input type="text" id="newAdminUsername" class="form-input"
+                    placeholder="ภาษาอังกฤษหรือตัวเลข ไม่มีเว้นวรรค เช่น staff01"
+                    pattern="[a-zA-Z0-9._-]{3,30}" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="newAdminEmail">อีเมล (Email) *</label>
+                  <input type="email" id="newAdminEmail" class="form-input" placeholder="example@buu.ac.th" required>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="newAdminPassword">รหัสผ่านเริ่มต้น *</label>
+                  <input type="password" id="newAdminPassword" class="form-input"
+                    placeholder="อย่างน้อย 6 ตัวอักษร" minlength="6" required>
+                  <small style="color: var(--color-text-sub); font-size: 0.78rem;">
+                    ระบบจะไม่บันทึกรหัสผ่านไว้ในฐานข้อมูล แอดมินรองสามารถเปลี่ยนรหัสผ่านเองได้ในหน้าโปรไฟล์
+                  </small>
+                </div>
+              </div>
+
+              <div class="form-actions" style="margin-top: 22px;">
+                <button type="button" class="btn-outline" onclick="safeCloseModal()">ยกเลิก</button>
+                <button type="submit" class="btn-yellow" id="submitAddAdminBtn">
+                  <i class="fi fi-rr-check"></i> สร้างบัญชีแอดมิน
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitAddAdminForm(event) {
+      event.preventDefault();
+      const btn = document.getElementById('submitAddAdminBtn');
+      if (btn?.disabled) return;
+
+      const name = document.getElementById('newAdminName').value.trim();
+      const username = document.getElementById('newAdminUsername').value.trim();
+      const usernameLower = username.toLowerCase();
+      const email = document.getElementById('newAdminEmail').value.trim().toLowerCase();
+      const password = document.getElementById('newAdminPassword').value;
+
+      if (!name || !username || !email || password.length < 6) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน (รหัสผ่านอย่างน้อย 6 ตัวอักษร)', 'error');
+        return;
+      }
+
+      if (usernameLower === 'admin' || usernameLower.includes('@') || usernameLower.includes('/')) {
+        showToast('ชื่อบัญชีนี้ไม่สามารถใช้งานได้ กรุณาใช้ชื่ออื่น', 'error');
+        return;
+      }
+
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fi fi-rr-spinner"></i> กำลังสร้างบัญชี...';
+
+      let secondaryApp = null;
+      try {
+        // 1. ตรวจสอบว่า Username ซ้ำหรือไม่
+        const existingUsername = await firebaseDb.collection('usernames').doc(usernameLower).get();
+        if (existingUsername.exists) {
+          throw new Error('ชื่อบัญชี (Username) นี้ถูกใช้งานแล้ว');
+        }
+
+        // 2. สร้างบัญชีผ่าน Secondary Firebase App เพื่อไม่ให้แอดมินหลักหลุดออกจากระบบ
+        const appName = 'adminCreator_' + Date.now();
+        secondaryApp = firebase.initializeApp(firebaseConfig, appName);
+        const secondaryAuth = secondaryApp.auth();
+
+        const cred = await secondaryAuth.createUserWithEmailAndPassword(email, password);
+        const newUid = cred.user.uid;
+        await cred.user.updateProfile({ displayName: name }).catch(() => {});
+
+        // 3. บันทึกข้อมูลแอดมินรองลง Firestore ด้วยสิทธิ์แอดมินหลัก (ไม่เก็บรหัสผ่าน)
+        const batch = firebaseDb.batch();
+        batch.set(firebaseDb.collection('users').doc(newUid), {
+          uid: newUid,
+          name: name,
+          username: username,
+          usernameLower: usernameLower,
+          email: email,
+          role: 'admin',
+          isMainAdmin: false,
+          isBlocked: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        batch.set(firebaseDb.collection('usernames').doc(usernameLower), {
+          uid: newUid,
+          email: email
+        });
+        await batch.commit();
+
+        await secondaryAuth.signOut();
+        showToast(`สร้างบัญชีแอดมินรอง "@${username}" เรียบร้อยแล้ว`, 'success');
+        safeCloseModal();
+      } catch (err) {
+        console.error('Create sub-admin error:', err);
+        let msg = err.message || 'สร้างบัญชีไม่สำเร็จ';
+        if (err.code === 'auth/email-already-in-use') msg = 'อีเมลนี้ถูกใช้งานในระบบแล้ว';
+        else if (err.code === 'auth/invalid-email') msg = 'รูปแบบอีเมลไม่ถูกต้อง';
+        else if (err.code === 'auth/weak-password') msg = 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+        showToast(msg, 'error');
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      } finally {
+        if (secondaryApp) {
+          secondaryApp.delete().catch(() => {});
+        }
+      }
+    }
+  </script>
+</body>
+</html>

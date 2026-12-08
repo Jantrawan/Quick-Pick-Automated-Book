@@ -41,6 +41,9 @@
       <a href="admin-comments.html" class="admin-subnav-link">
         <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
       </a>
+      <a href="admin-users.html" class="admin-subnav-link" id="subnavUsersLink" style="display: none;">
+        <i class="fi fi-rr-users-alt"></i> จัดการสิทธิ์ผู้ใช้
+      </a>
     </nav>
 
     <!-- Table Container -->
@@ -161,6 +164,8 @@
           window.location.replace('admin-login.html');
           return;
         }
+        const subnavUsersLink = document.getElementById('subnavUsersLink');
+        if (subnavUsersLink) subnavUsersLink.style.display = profile.data().isMainAdmin === true ? '' : 'none';
         await loadBooksData();
       } catch (error) {
         console.error('Admin initialization failed:', error);

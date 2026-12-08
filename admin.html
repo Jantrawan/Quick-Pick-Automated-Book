@@ -50,6 +50,9 @@
       <a href="admin-comments.html" class="admin-subnav-link">
         <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
       </a>
+      <a href="admin-users.html" class="admin-subnav-link" id="subnavUsersLink" style="display: none;">
+        <i class="fi fi-rr-users-alt"></i> จัดการสิทธิ์ผู้ใช้
+      </a>
     </nav>
 
     <!-- Quick Overview Stats Strip -->
@@ -95,7 +98,7 @@
       </div>
     </div>
 
-    <!-- 3 Core Management Cards -->
+    <!-- Core Management Cards -->
     <div style="margin-top: 10px;">
       <h2 style="font-size: 1.4rem; margin-bottom: 6px;">เลือกเมนูการจัดการ</h2>
       <p style="color: var(--color-text-sub); font-size: 0.92rem; margin-bottom: 20px;">
@@ -146,6 +149,21 @@
         </div>
         <span class="btn-yellow admin-hub-card-btn">
           <i class="fi fi-rr-arrow-right"></i> เข้าจัดการความคิดเห็น
+        </span>
+      </a>
+
+      <a href="admin-users.html" class="admin-hub-card" id="hubCardUsers" style="display: none;">
+        <div>
+          <div class="admin-hub-card-icon" style="color: #d97706; background: #fef3c7;">
+            <i class="fi fi-rr-users-alt"></i>
+          </div>
+          <h3 class="admin-hub-card-title">จัดการสิทธิ์ผู้ใช้</h3>
+          <p class="admin-hub-card-desc">
+            เพิ่มบัญชีแอดมินรอง จัดการสิทธิ์ ระงับการใช้งาน และดูแลบัญชีผู้ใช้ทั้งหมด (แสดงเฉพาะแอดมินหลัก)
+          </p>
+        </div>
+        <span class="btn-yellow admin-hub-card-btn">
+          <i class="fi fi-rr-arrow-right"></i> เข้าจัดการสิทธิ์ผู้ใช้
         </span>
       </a>
     </div>
@@ -201,16 +219,25 @@
           }
 
           const userData = userDoc.data();
+          const isMainAdmin = userData.isMainAdmin === true;
+
           AppState.setUser({
             uid: firebaseUser.uid,
             username: userData.username || 'admin',
             name: userData.name || 'ผู้ดูแลระบบหอสมุด',
             email: firebaseUser.email,
             avatar: firebaseUser.photoURL || userData.photoURL || null,
-            role: 'admin'
+            role: 'admin',
+            isMainAdmin
           });
 
           if (typeof renderNavbar === 'function') renderNavbar();
+
+          // แสดงเมนูจัดการสิทธิ์เฉพาะแอดมินหลัก
+          const subnavUsersLink = document.getElementById('subnavUsersLink');
+          const hubCardUsers = document.getElementById('hubCardUsers');
+          if (subnavUsersLink) subnavUsersLink.style.display = isMainAdmin ? '' : 'none';
+          if (hubCardUsers) hubCardUsers.style.display = isMainAdmin ? '' : 'none';
 
           authStatus.style.display = 'none';
           wrapper.style.display = '';
