@@ -31,16 +31,17 @@ document.addEventListener('DOMContentLoaded', () => {
   renderFooter();
   initModals();
 
-  // นับสถิติการเข้าชมเฉพาะหน้าหลัก (index.html หรือการสแกน QR เข้าหน้าหลัก)
-  if (typeof AppState !== 'undefined' && AppState.isHomePage()) {
-    if (typeof firebaseAuth !== 'undefined' && firebaseAuth) {
-      const unsubscribe = firebaseAuth.onAuthStateChanged((fbUser) => {
-        unsubscribe();
-        AppState.recordVisit(fbUser);
-      });
-    } else {
-      AppState.recordVisit(null);
-    }
+  if (typeof AppState !== 'undefined' && typeof firebaseAuth !== 'undefined' && firebaseAuth) {
+    if (AppState.isHomePage()) AppState.recordVisit();
+    else AppState.touchSession();
+    let lastTouch = 0;
+    const touch = () => {
+      if (Date.now() - lastTouch < 10000) return;
+      lastTouch = Date.now();
+      AppState.touchSession();
+    };
+    ['pointerdown', 'keydown', 'scroll'].forEach(event => document.addEventListener(event, touch, { passive: true }));
+    window.addEventListener('pageshow', e => { if (e.persisted) AppState.touchSession(); });
   }
 });
 

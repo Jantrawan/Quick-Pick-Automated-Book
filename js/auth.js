@@ -1,4 +1,3 @@
-
 /**
  * Quick-Pick Automated Book
  * Authentication Logic
@@ -60,53 +59,27 @@ function routeUser(user) {
 }
 
 // ========================================
-// 3. ตรวจสอบ Username ซ้ำ
+// 3. ตรวจสอบและค้นหา Email จาก Username
 // ========================================
 
-async function isUsernameTaken(username) {
-
-  if (!isValidUsername(username)) {
-    return true;
-  }
-
-  const snapshot = await getUsernameRef(username).get({
-    source: 'server'
-  });
-
-  return snapshot.exists;
-}
-
-// ========================================
-// 4. ค้นหา Email จาก Username
-// ========================================
-
-async function resolveEmailFromUsername(usernameOrEmail) {
-
-  const input = String(usernameOrEmail || '').trim();
-
+async function resolveEmailFromUsername(value) {
+  const input = String(value || '').trim().toLowerCase();
   if (!input) {
     return null;
   }
 
-  // กรณีเข้าสู่ระบบด้วย Email
+  // ถ้ากรอกมาเป็นอีเมลอยู่แล้ว ส่งกลับได้เลย
   if (input.includes('@')) {
-    return input.toLowerCase();
+    return input;
   }
 
-  // กรณีเข้าสู่ระบบด้วย Username
-  if (!isValidUsername(input)) {
+  // ถ้าเป็น username ให้ไปค้นหา email จาก Firestore
+  const snap = await getUsernameRef(input).get();
+  if (!snap.exists) {
     return null;
   }
 
-  const snapshot = await getUsernameRef(input).get({
-    source: 'server'
-  });
-
-  if (!snapshot.exists) {
-    return null;
-  }
-
-  return snapshot.data().email || null;
+  return snap.data().email || null;
 }
 
 // ========================================
@@ -137,55 +110,21 @@ function generateBaseUsername(fbUser) {
 // ========================================
 
 async function createUserProfile(fbUser, username) {
-
-  if (!isValidUsername(username)) {
-    throw createAuthError('app/invalid-username');
-  }
-
-  if (!fbUser.email) {
-    throw createAuthError('app/email-required');
-  }
-
-  const userRef = firebaseDb
-    .collection('users')
-    .doc(fbUser.uid);
-
+  if (!isValidUsername(username)) throw createAuthError('app/invalid-username');
+  if (!fbUser.email) throw createAuthError('app/email-required');
+  const userRef = firebaseDb.collection('users').doc(fbUser.uid);
   const usernameRef = getUsernameRef(username);
-
-  await firebaseDb.runTransaction(async transaction => {
-
-    const profileSnapshot = await transaction.get(userRef);
-    const usernameSnapshot = await transaction.get(usernameRef);
-
-    if (profileSnapshot.exists) {
-      throw createAuthError('app/profile-exists');
-    }
-
-    if (
-      usernameSnapshot.exists
-      && usernameSnapshot.data().uid !== fbUser.uid
-    ) {
-      throw createAuthError('app/username-taken');
-    }
-
-    transaction.set(userRef, {
-      uid: fbUser.uid,
-      username: username,
-      usernameLower: normalizeUsername(username),
-      name: fbUser.displayName || username,
-      email: fbUser.email,
-      photoURL: fbUser.photoURL || null,
-      role: 'member',
-      provider: fbUser.providerData[0]?.providerId || 'password',
-      createdAt: serverTimestamp(),
-      lastLogin: serverTimestamp()
-    });
-
-    transaction.set(usernameRef, {
-      uid: fbUser.uid,
-      email: fbUser.email
-    });
+  if ((await userRef.get()).exists) throw createAuthError('app/profile-exists');
+  const batch = firebaseDb.batch();
+  batch.set(userRef, {
+    uid: fbUser.uid, username, usernameLower: normalizeUsername(username),
+    name: fbUser.displayName || username, email: fbUser.email,
+    photoURL: fbUser.photoURL || null, role: 'member',
+    provider: fbUser.providerData[0]?.providerId || 'password',
+    createdAt: serverTimestamp(), lastLogin: serverTimestamp()
   });
+  batch.set(usernameRef, { uid: fbUser.uid, email: fbUser.email });
+  await batch.commit();
 }
 
 // ========================================
@@ -194,34 +133,9 @@ async function createUserProfile(fbUser, username) {
 // ========================================
 
 async function createGoogleUserProfile(fbUser) {
-
-  const baseName = generateBaseUsername(fbUser);
-
-  for (let counter = 0; counter < 100; counter++) {
-
-    const username = counter === 0
-      ? baseName
-      : `${baseName}${counter}`;
-
-    try {
-
-      await createUserProfile(fbUser, username);
-
-      return;
-
-    } catch (err) {
-
-      if (err.code === 'app/profile-exists') {
-        return;
-      }
-
-      if (err.code !== 'app/username-taken') {
-        throw err;
-      }
-    }
-  }
-
-  throw createAuthError('app/username-unavailable');
+  const username = generateBaseUsername(fbUser).slice(0, 60) + '_' + fbUser.uid.slice(0, 16);
+  try { await createUserProfile(fbUser, username); }
+  catch (err) { if (err.code !== 'app/profile-exists') throw err; }
 }
 
 // ========================================
@@ -229,60 +143,9 @@ async function createGoogleUserProfile(fbUser) {
 // ========================================
 
 async function ensureUsernameIndex(fbUser, profile) {
-
-  // บัญชีเดิมที่ไม่มี Username ที่รองรับ
-  // ยังสามารถเข้าสู่ระบบด้วย Email ได้
-  if (!isValidUsername(profile.username)) {
-    return false;
-  }
-
-  const normalized = normalizeUsername(profile.username);
-
-  // สมาชิกเดิมที่ไม่มี usernameLower
-  // ต้องให้ Admin ปรับข้อมูลก่อน
-  if (profile.usernameLower !== normalized) {
-    console.warn('Username index requires admin migration');
-    return false;
-  }
-
-  // ป้องกันการบันทึก Email ที่ไม่ตรงกับ Auth
-  if (profile.email !== fbUser.email) {
-    console.warn('Profile email requires admin synchronization');
-    return false;
-  }
-
-  const usernameRef = getUsernameRef(profile.username);
-
-  return firebaseDb.runTransaction(async transaction => {
-
-    const snapshot = await transaction.get(usernameRef);
-
-    if (snapshot.exists) {
-
-      const data = snapshot.data();
-
-      if (data.uid !== fbUser.uid) {
-        console.warn('Username belongs to another account');
-        return false;
-      }
-
-      if (data.email !== fbUser.email) {
-
-        transaction.update(usernameRef, {
-          email: fbUser.email
-        });
-      }
-
-      return true;
-    }
-
-    transaction.set(usernameRef, {
-      uid: fbUser.uid,
-      email: fbUser.email
-    });
-
-    return true;
-  });
+  if (!isValidUsername(profile.username) || profile.usernameLower !== normalizeUsername(profile.username) || profile.email !== fbUser.email || profile.role === 'admin') return false;
+  await getUsernameRef(profile.username).set({ uid: fbUser.uid, email: fbUser.email });
+  return true;
 }
 
 // ========================================
@@ -365,7 +228,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (!user) {
+    // ข้ามกรณีไม่ได้ล็อกอิน หรือเป็นบัญชี Guest (Anonymous)
+    if (!user || user.isAnonymous) {
 
       AppState.setUser(null);
 
@@ -543,7 +407,7 @@ function openForgotPasswordModal() {
           font-size: 0.9rem;
           margin-bottom: 20px;
         ">
-          กรอกอีเมลหรือชื่อผู้ใช้ที่ลงทะเบียนไว้
+          กรอกอีเมลที่ลงทะเบียนไว้
           ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่
           ไปยังอีเมลของคุณ
         </p>
@@ -560,14 +424,14 @@ function openForgotPasswordModal() {
               class="form-label"
               for="forgotPasswordInput">
               <i class="fi fi-rr-envelope"></i>
-              อีเมล หรือ ชื่อผู้ใช้
+              อีเมล
             </label>
 
             <input
               type="text"
               id="forgotPasswordInput"
               class="form-input"
-              placeholder="Email หรือ Username"
+              placeholder="Email"
               autocomplete="username"
               required>
 
@@ -639,7 +503,7 @@ async function handleForgotPasswordSubmit(e) {
   if (!input) {
 
     showToast(
-      'กรุณากรอกอีเมลหรือชื่อผู้ใช้',
+      'กรุณากรอกอีเมล',
       'error'
     );
 
@@ -750,7 +614,7 @@ async function runAuth(action) {
     const messages = {
 
       'permission-denied':
-        'Firestore ไม่อนุญาต กรุณาตรวจสอบ Security Rules',
+        'ไม่สามารถดำเนินการได้ กรุณาตรวจสอบข้อมูลหรือลองชื่อผู้ใช้อื่น',
 
       'auth/unauthorized-domain':
         'กรุณาเพิ่มโดเมนใน Firebase Authorized domains',
@@ -765,16 +629,16 @@ async function runAuth(action) {
         'ยกเลิกการเข้าสู่ระบบ',
 
       'auth/invalid-credential':
-        'ชื่อผู้ใช้ อีเมล หรือรหัสผ่านไม่ถูกต้อง',
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
 
       'auth/wrong-password':
-        'ชื่อผู้ใช้ อีเมล หรือรหัสผ่านไม่ถูกต้อง',
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
 
       'auth/user-not-found':
-        'ชื่อผู้ใช้ อีเมล หรือรหัสผ่านไม่ถูกต้อง',
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
 
       'auth/email-already-in-use':
-        'อีเมลนี้ถูกใช้งานแล้ว',
+        'ไม่สามารถสมัครบัญชีได้ กรุณาตรวจสอบข้อมูลหรือเข้าสู่ระบบ',
 
       'auth/invalid-email':
         'รูปแบบอีเมลไม่ถูกต้อง',
@@ -783,7 +647,7 @@ async function runAuth(action) {
         'รหัสผ่านไม่ปลอดภัยเพียงพอ',
 
       'auth/user-disabled':
-        'บัญชีนี้ถูกระงับการใช้งาน',
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
 
       'auth/too-many-requests':
         'ลองเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่',
@@ -843,7 +707,7 @@ async function handleLoginSubmit(e) {
   if (!input || !pass) {
 
     showToast(
-      'กรุณากรอกชื่อผู้ใช้หรืออีเมลและรหัสผ่าน',
+      'กรุณากรอกอีเมลและรหัสผ่าน',
       'error'
     );
 
@@ -857,7 +721,7 @@ async function handleLoginSubmit(e) {
     if (!email) {
 
       showToast(
-        'ชื่อผู้ใช้ อีเมล หรือรหัสผ่านไม่ถูกต้อง',
+        'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
         'error'
       );
 
@@ -915,10 +779,10 @@ async function handleRegisterSubmit(e) {
     return;
   }
 
-  if (pass.length < 6) {
+  if (pass.length < 8) {
 
     showToast(
-      'กรุณาตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร',
+      'กรุณาตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษร',
       'error'
     );
 
@@ -938,12 +802,6 @@ async function handleRegisterSubmit(e) {
   }
 
   await runAuth(async () => {
-
-    // ตรวจสอบ Username ก่อนสร้างบัญชี
-    if (await isUsernameTaken(username)) {
-
-      throw createAuthError('app/username-taken');
-    }
 
     const { user } =
       await firebaseAuth.createUserWithEmailAndPassword(

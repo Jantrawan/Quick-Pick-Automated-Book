@@ -225,11 +225,11 @@
       <!-- User Login Form -->
       <form id="loginForm" onsubmit="handleLoginSubmit(event)">
         <div class="form-group" style="margin-bottom: 16px;">
-          <label class="form-label"><i class="fi fi-rr-user"></i> ชื่อผู้ใช้ (Username) หรือ อีเมล</label>
-          <input type="text" id="loginUsername" class="form-input" placeholder="กรอกชื่อผู้ใช้หรืออีเมล" required>
+          <label class="form-label" for="loginUsername"><i class="fi fi-rr-user"></i> ชื่อผู้ใช้ หรือ อีเมล</label>
+          <input type="text" id="loginUsername" class="form-input" placeholder="กรอกชื่อผู้ใช้ หรือ อีเมล" autocomplete="username" required>
         </div>
         <div class="form-group" style="margin-bottom: 22px;">
-          <label class="form-label"><i class="fi fi-rr-lock"></i> รหัสผ่าน (Password)</label>
+          <label class="form-label" for="loginPassword"><i class="fi fi-rr-lock"></i> รหัสผ่าน (Password)</label>
           <div class="password-input-wrapper">
             <input type="password" id="loginPassword" class="form-input" placeholder="กรอกรหัสผ่านของคุณ" required>
             <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">
@@ -256,7 +256,7 @@
         <div class="form-group" style="margin-bottom: 16px;">
           <label class="form-label"><i class="fi fi-rr-lock"></i> รหัสผ่าน (Password)</label>
           <div class="password-input-wrapper">
-            <input type="password" id="regPassword" class="form-input" placeholder="กำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร" minlength="6" oninput="checkRegisterPasswordMatch()" required>
+            <input type="password" id="regPassword" class="form-input" placeholder="กำหนดรหัสผ่านอย่างน้อย 8 ตัวอักษร" minlength="8" oninput="checkRegisterPasswordMatch()" required>
             <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('regPassword', this)" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">
               <i class="fi fi-rr-eye"></i>
             </button>
@@ -265,7 +265,7 @@
         <div class="form-group" style="margin-bottom: 22px;">
           <label class="form-label"><i class="fi fi-rr-lock"></i> ยืนยันรหัสผ่าน (Confirm Password)</label>
           <div class="password-input-wrapper">
-            <input type="password" id="regConfirmPassword" class="form-input" placeholder="กรอกรหัสผ่านอีกครั้ง" minlength="6" oninput="checkRegisterPasswordMatch()" required>
+            <input type="password" id="regConfirmPassword" class="form-input" placeholder="กรอกรหัสผ่านอีกครั้ง" minlength="8" oninput="checkRegisterPasswordMatch()" required>
             <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('regConfirmPassword', this)" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">
               <i class="fi fi-rr-eye"></i>
             </button>
@@ -273,7 +273,7 @@
           <small id="regPasswordMatchMsg" class="password-match-msg"></small>
           <small class="password-hint">
             <i class="fi fi-rr-info"></i>
-            <span>กรุณาตั้งรหัสผ่านให้รัดกุม (ต้องมีความยาวอย่างน้อย 6 ตัวอักษร แนะนำให้ผสมตัวอักษรพิมพ์เล็ก พิมพ์ใหญ่ และตัวเลข)</span>
+            <span>กรุณาตั้งรหัสผ่านให้รัดกุม (ต้องมีความยาวอย่างน้อย 8 ตัวอักษร แนะนำให้ผสมตัวอักษรพิมพ์เล็ก พิมพ์ใหญ่ และตัวเลข)</span>
           </small>
         </div>
         <button type="submit" class="btn-yellow" style="width: 100%;">สมัครสมาชิกใหม่</button>

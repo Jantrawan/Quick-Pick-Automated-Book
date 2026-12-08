@@ -290,6 +290,7 @@ function handleRandomNext() {
 }
 
 function openRatingModal() {
+  if (!firebaseAuth.currentUser) { showToast('กรุณาเข้าสู่ระบบก่อนประเมินบริการ', 'error'); return; }
   const root = document.getElementById('commonModalRoot');
   root.innerHTML = `
     <div class="modal-backdrop show">
@@ -309,13 +310,16 @@ function openRatingModal() {
         </div>
         <div class="form-group" style="margin-bottom: 24px; text-align: left;">
           <label class="form-label"><i class="fi fi-rr-edit" style="color: var(--color-purple);"></i> ข้อเสนอแนะเพิ่มเติมสำหรับการให้บริการ (ความคิดเห็น / คำแนะนำ)</label>
-          <textarea class="form-textarea" id="ratingFeedbackText" style="min-height: 140px;" placeholder="เขียนความประทับใจ ข้อเสนอแนะ หรือนวนิยายที่อยากให้มีเพิ่มเติม เพื่อพัฒนาการบริการห้องสมุด..."></textarea>
+          <textarea class="form-textarea" id="ratingFeedbackText" maxlength="500" style="min-height: 140px;" placeholder="เขียนความประทับใจ ข้อเสนอแนะ หรือนวนิยายที่อยากให้มีเพิ่มเติม เพื่อพัฒนาการบริการห้องสมุด..."></textarea>
+          <div id="ratingFeedbackCount" style="text-align:right;">0/500</div>
         </div>
-        <button class="btn-yellow" style="width: 100%;" onclick="submitRating()">ส่งคะแนนความพึงพอใจ</button>
+        <button class="btn-yellow" id="submitServiceRating" style="width: 100%;" onclick="submitRating()">ส่งคะแนนความพึงพอใจ</button>
       </div>
     </div>
   `;
 
+  const field = root.querySelector('#ratingFeedbackText');
+  field.addEventListener('input', () => { root.querySelector('#ratingFeedbackCount').textContent = field.value.length + '/500'; });
   let selectedScore = 5;
   const stars = root.querySelectorAll('.star-item');
   updateStars(5);
@@ -340,14 +344,17 @@ function openRatingModal() {
   window.submitRating = async function() {
     const feedbackEl = document.getElementById('ratingFeedbackText');
     const feedbackText = feedbackEl ? feedbackEl.value : '';
+    const btn = root.querySelector('#submitServiceRating');
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
       await AppState.addRating(selectedScore, feedbackText);
       closeCommonModal();
       showToast('ขอบพระคุณสำหรับคะแนนความพึงพอใจของคุณ!', 'success');
     } catch (err) {
       console.error('Save service rating error:', err);
-      showToast('ส่งคะแนนความพึงพอใจไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', 'error');
-    }
+      showToast(err.message === 'ALREADY_RATED' ? 'คุณประเมินบริการเดือนนี้แล้ว' : err.message === 'AUTH_REQUIRED' ? 'กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิก' : err.message === 'FEEDBACK_TOO_LONG' ? 'ข้อเสนอแนะต้องไม่เกิน 500 ตัวอักษร' : 'ส่งคะแนนไม่สำเร็จ กรุณาตรวจสอบเวลาและลองใหม่', 'error');
+    } finally { btn.disabled = false; }
   };
 }
 

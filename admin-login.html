@@ -61,11 +61,11 @@
 
       <form onsubmit="handleDedicatedAdminAuth(event)">
         <div class="form-group" style="margin-bottom: 18px;">
-          <label class="form-label"><i class="fi fi-rr-user-gear"></i> ชื่อบัญชีแอดมิน</label>
-          <input type="text" id="adminUsernameInput" class="form-input" placeholder="กรอกชื่อผู้ใช้แอดมิน" required autofocus>
+          <label class="form-label" for="adminUsernameInput"><i class="fi fi-rr-user-gear"></i> ชื่อบัญชี หรือ อีเมลแอดมิน</label>
+          <input type="text" id="adminUsernameInput" class="form-input" placeholder="กรอกชื่อผู้ใช้ หรือ อีเมลแอดมิน" autocomplete="username" required autofocus>
         </div>
         <div class="form-group" style="margin-bottom: 24px;">
-          <label class="form-label"><i class="fi fi-rr-lock"></i> รหัสผ่านแอดมิน</label>
+          <label class="form-label" for="adminPasswordInput"><i class="fi fi-rr-lock"></i> รหัสผ่านแอดมิน</label>
           <input type="password" id="adminPasswordInput" class="form-input" placeholder="กรอกรหัสผ่านแอดมิน" required>
         </div>
         <button type="submit" class="btn-yellow" style="width: 100%;">
@@ -85,13 +85,9 @@
   <footer class="site-footer" id="mainFooter"></footer>
 
   <!-- Firebase SDKs & Config -->
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-
   <script src="js/firebase-config.js"></script>
 
   <!-- JS Separation -->
@@ -99,28 +95,63 @@
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
   <script>
-    // FIX: use real Firebase account and verify role before redirect.
+    // FIX: use real Firebase account (supports Email or Username) and verify role before redirect.
     async function handleDedicatedAdminAuth(e) {
       e.preventDefault();
+
+      if (!firebaseAuth || !firebaseDb) {
+        showToast('ไม่สามารถเชื่อมต่อ Firebase ได้ กรุณาลองใหม่', 'error');
+        return;
+      }
+
       const input = document.getElementById('adminUsernameInput').value.trim().toLowerCase();
       const pass = document.getElementById('adminPasswordInput').value;
-      const email = input === 'admin' ? 'admin@buulibrary.buu.ac.th' : input;
+
+      if (!input || !pass) {
+        showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
+        return;
+      }
+
       try {
+        let email = input;
+
+        // ถ้าไม่ได้กรอกเป็นอีเมล ให้ไปค้นหาอีเมลจาก collection usernames
+        if (!input.includes('@')) {
+          const usernameSnap = await firebaseDb.collection('usernames').doc(input).get();
+          if (!usernameSnap.exists || !usernameSnap.data().email) {
+            showToast('ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์', 'error');
+            return;
+          }
+          email = usernameSnap.data().email;
+        }
+
         const result = await firebaseAuth.signInWithEmailAndPassword(email, pass);
         const snap = await firebaseDb.collection('users').doc(result.user.uid).get();
+
         if (!snap.exists || snap.data().role !== 'admin') {
-          await firebaseAuth.signOut(); AppState.setUser(null);
-          showToast('ไม่มีสิทธิ์ผู้ดูแลระบบ', 'error'); return;
+          await firebaseAuth.signOut();
+          AppState.setUser(null);
+          showToast('ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์', 'error');
+          return;
         }
+
         const p = snap.data();
-        AppState.setUser({ uid: result.user.uid, username: p.username, name: p.name,
-          email: result.user.email, avatar: result.user.photoURL, role: 'admin' });
+        AppState.setUser({
+          uid: result.user.uid,
+          username: p.username,
+          name: p.name,
+          email: result.user.email,
+          avatar: p.photoURL,
+          role: 'admin'
+        });
         window.location.replace('admin.html');
       } catch (err) {
         console.error(err);
-        if (firebaseAuth && firebaseAuth.currentUser) await firebaseAuth.signOut().catch(console.error);
+        if (firebaseAuth && firebaseAuth.currentUser) {
+          await firebaseAuth.signOut().catch(console.error);
+        }
         AppState.setUser(null);
-        showToast('เข้าสู่ระบบแอดมินไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+        showToast('ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์', 'error');
       }
     }
   </script>

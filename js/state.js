@@ -141,13 +141,12 @@ const AppState = {
   },
 
   getMonthKey(dateObj = new Date()) {
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}`;
+    const d = new Date(dateObj.getTime() + 7 * 3600000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   },
 
   getHourSlot(dateObj = new Date()) {
-    const h = dateObj.getHours();
+    const h = new Date(dateObj.getTime() + 7 * 3600000).getUTCHours();
     if (h < 10) return '08:00';
     if (h < 12) return '10:00';
     if (h < 14) return '12:00';
@@ -157,118 +156,113 @@ const AppState = {
     return '20:00';
   },
 
-  _visitRecorded: false,
+  async trackingIdentity() {
+    const member = await new Promise((resolve, reject) => {
+      const unsub = firebaseAuth.onAuthStateChanged(u => { unsub(); resolve(u); }, reject);
+    });
+    if (member) {
+      const snap = await firebaseDb.collection('users').doc(member.uid).get();
+      if (snap.exists && snap.data().role === 'admin') return null;
+      if (!snap.exists) return null;
+      return { db: firebaseDb, uid: member.uid, type: 'member', profile: snap.data() };
+    }
+    if (!this._guestPromise) {
+      this._guestPromise = (async () => {
+        const app = firebase.apps.find(a => a.name === 'quickpickTracking') || firebase.initializeApp(firebaseConfig, 'quickpickTracking');
+        const auth = app.auth();
+        const current = await new Promise((resolve, reject) => {
+          const unsub = auth.onAuthStateChanged(u => { unsub(); resolve(u); }, reject);
+        });
+        const user = current || (await auth.signInAnonymously()).user;
+        return { db: app.firestore(), uid: user.uid, type: 'guest', profile: {} };
+      })().catch(err => { this._guestPromise = null; throw err; });
+    }
+    return this._guestPromise;
+  },
 
-  async recordVisit(fbUser = null) {
-    if (!this.isHomePage() || this._visitRecorded) return;
-    this._visitRecorded = true;
+  async writeTracking(kind, identity, data) {
+    const { db, uid } = identity;
+    const guard = db.collection(kind + '_guards').doc(uid);
+    const log = db.collection(kind).doc();
+    const cooldown = kind === 'visit_logs' ? 1800000 : 10000;
+    const stamp = firebase.firestore.FieldValue.serverTimestamp();
+    return db.runTransaction(async tx => {
+      const old = await tx.get(guard);
+      if (old.exists && Date.now() - old.data().lastAt.toMillis() < cooldown) return false;
+      tx.set(guard, { lastAt: stamp, logId: log.id });
+      tx.set(log, { ...data, accountKey: uid, createdAt: stamp, trackingVersion: 2 });
+      return true;
+    });
+  },
 
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) return;
+  _visitBusy: false,
+  touchSession() {
+    const key = 'quickpick_session_activity_v2';
+    const last = Number(localStorage.getItem(key) || 0);
+    if (!last || Date.now() - last >= 1800000) {
+      if (this.isHomePage()) this.recordVisit();
+    }
+  },
 
+  async recordVisit() {
+    if (!this.isHomePage() || this._visitBusy) return;
+    const key = 'quickpick_session_activity_v2';
+    const last = Number(localStorage.getItem(key) || 0);
+    if (last && Date.now() - last < 1800000) return;
+
+    this._visitBusy = true;
     try {
-      const now = new Date();
-      const params = new URLSearchParams(window.location.search);
-      const qrLoc = params.get('loc') || params.get('qr') || params.get('source');
-      const sourceLabel = qrLoc ? `QR Code (${qrLoc})` : 'เปิดหน้าหลัก (index.html)';
-
-      let accountKey = this.getGuestId();
-      let accountType = 'guest';
-      let uid = null;
-      let username = 'guest';
-      let displayName = 'ผู้เยี่ยมชมทั่วไป (Guest)';
-      let email = '';
-
-      const localUser = this.getUser();
-      const activeUid = fbUser ? fbUser.uid : (localUser ? localUser.uid : null);
-
-      if (activeUid) {
-        uid = activeUid;
-        accountKey = activeUid;
-
-        if (localUser && localUser.uid === activeUid) {
-          accountType = localUser.role === 'admin' ? 'admin' : 'member';
-          username = localUser.username || 'member';
-          displayName = localUser.name || localUser.username || 'สมาชิก';
-          email = localUser.email || (fbUser ? fbUser.email || '' : '');
-        } else {
-          try {
-            const snap = await firebaseDb.collection('users').doc(activeUid).get();
-            const p = snap.exists ? snap.data() : {};
-            accountType = p.role === 'admin' ? 'admin' : 'member';
-            username = p.username || (fbUser && fbUser.email ? fbUser.email.split('@')[0] : 'member');
-            displayName = p.name || (fbUser ? fbUser.displayName : '') || username;
-            email = p.email || (fbUser ? fbUser.email || '' : '');
-          } catch {
-            accountType = 'member';
-            displayName = (fbUser && (fbUser.displayName || fbUser.email)) || 'สมาชิก';
-            email = (fbUser && fbUser.email) || '';
-          }
-        }
-      }
-
-      await firebaseDb.collection('visit_logs').add({
-        accountKey,
-        accountType,
-        uid,
-        username,
-        displayName,
-        email,
-        source: sourceLabel,
-        hourSlot: this.getHourSlot(now),
-        monthKey: this.getMonthKey(now),
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        createdAtIso: now.toISOString()
+      const identity = await this.trackingIdentity();
+      if (!identity) return;
+      const params = new URLSearchParams(location.search);
+      const qr = params.get('source') === 'qr' || params.has('qr') || params.has('loc');
+      const p = identity.profile;
+      const written = await this.writeTracking('visit_logs', identity, {
+        accountType: identity.type,
+        uid: identity.type === 'member' ? identity.uid : null,
+        username: p.username || 'guest',
+        displayName: p.name || p.username || 'ผู้เยี่ยมชมทั่วไป (Guest)',
+        source: qr ? 'QR Code' : 'เปิดหน้าหลัก (index.html)'
       });
+      if (written) {
+        localStorage.setItem(key, String(Date.now()));
+      }
     } catch (err) {
-      console.error('Error recording visit to Firestore:', err);
+      console.error('Visit tracking:', err);
+    } finally {
+      this._visitBusy = false;
     }
   },
 
   async recordOpacClick(bookTitle = '') {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) return;
-
     try {
-      const now = new Date();
-      const user = this.getUser();
-      await firebaseDb.collection('opac_clicks').add({
-        bookTitle: bookTitle || 'นวนิยาย',
-        uid: user ? user.uid : null,
-        displayName: user ? (user.name || user.username) : 'ผู้เยี่ยมชมทั่วไป (Guest)',
-        monthKey: this.getMonthKey(now),
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        createdAtIso: now.toISOString()
+      const identity = await this.trackingIdentity();
+      if (!identity) return;
+      await this.writeTracking('opac_clicks', identity, {
+        bookTitle: String(bookTitle || 'นวนิยาย').slice(0, 500),
+        uid: identity.type === 'member' ? identity.uid : null,
+        displayName: identity.profile.name || identity.profile.username || 'ผู้เยี่ยมชมทั่วไป (Guest)'
       });
-    } catch (err) {
-      console.error('Error recording OPAC click to Firestore:', err);
-    }
+    } catch (err) { console.error('OPAC tracking:', err); }
   },
 
-  /**
-   * บันทึกข้อเสนอแนะและความพึงพอใจในการให้บริการระบบ (ไม่ปนกับคะแนนรีวิวหนังสือ)
-   */
   async addRating(score, feedbackText = '') {
-    if (typeof firebaseDb === 'undefined' || !firebaseDb) {
-      throw new Error('FIRESTORE_UNAVAILABLE');
-    }
-
-    const now = new Date();
-    const user = this.getUser();
-    const numericScore = Math.min(5, Math.max(1, parseInt(score, 10) || 5));
-
-    const payload = {
-      score: numericScore,
-      text: (feedbackText || '').trim(),
-      type: 'service',
-      uid: user ? user.uid : null,
-      username: user ? (user.username || null) : null,
-      author: user ? (user.name || user.username) : 'ผู้ใช้ทั่วไป',
-      monthKey: this.getMonthKey(now),
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      createdAtIso: now.toISOString()
-    };
-
-    await firebaseDb.collection('feedbacks').add(payload);
-    return payload;
+    const user = await this.requireFirebaseUser();
+    const profile = await firebaseDb.collection('users').doc(user.uid).get();
+    if (!profile.exists || profile.data().role !== 'member') throw new Error('AUTH_REQUIRED');
+    const text = String(feedbackText).trim();
+    if (text.length > 500) throw new Error('FEEDBACK_TOO_LONG');
+    if (!Number.isInteger(score) || score < 1 || score > 5) throw new Error('INVALID_SCORE');
+    const monthKey = this.getMonthKey();
+    const ref = firebaseDb.collection('feedbacks').doc(user.uid + '_' + monthKey);
+    return firebaseDb.runTransaction(async tx => {
+      if ((await tx.get(ref)).exists) throw new Error('ALREADY_RATED');
+      const payload = { score, text, type: 'service', uid: user.uid, monthKey,
+        author: profile.data().name || profile.data().username || 'สมาชิก',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+      tx.set(ref, payload);
+      return payload;
+    });
   },
 
   async fetchFirebaseStats() {
