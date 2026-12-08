@@ -129,10 +129,7 @@
   padding: 3px 10px;
   border-radius: var(--radius-full);
 }
-.time-card-badge.popular-badge {
-  background: #d983f2;
-  color: #fff;
-}
+
 .time-card-icon {
   width: 64px;
   height: 64px;

@@ -57,7 +57,7 @@
             <option value="inactive">ปิดการแสดงผลเท่านั้น</option>
           </select>
           <input type="text" id="adminBookSearch" placeholder="ค้นหาชื่อเรื่อง, ผู้แต่ง, เลขเรียก..." class="form-input" oninput="applyBooksFilter()">
-          <button type="button" class="btn-yellow btn-add-book-fit" onclick="openAddBookModal()">
+          <button type="button" class="btn-yellow btn-add-book-fit" onclick="showBookFormModal(null)">
             <i class="fi fi-rr-plus"></i> เพิ่มหนังสือใหม่
           </button>
         </div>
@@ -120,6 +120,15 @@
     let adminBooksLoading = true;
     let adminBooksError = false;
     const ADMIN_BOOKS_PER_PAGE = 20;
+    const pendingStatusToggleIds = new Set();
+
+    const GENRE_BADGE_MAP = {
+      'สืบสวนสอบสวน': 'genre-mystery',
+      'อบอุ่นหัวใจ': 'genre-feelgood',
+      'แฟนตาซี': 'genre-fantasy',
+      'สะท้อนสังคม': 'genre-social',
+      'อิงประวัติศาสตร์': 'genre-historical'
+    };
 
     // ==================== ADMIN BOOKS API ====================
     const AdminBooksAPI = {
@@ -128,27 +137,18 @@
       },
       async createBook(bookData) {
         const result = await BookAPI.createBook(bookData);
-        if (result.status !== 'success') {
-          throw new Error(result.message);
-        }
+        if (result.status !== 'success') throw new Error(result.message);
         return result;
       },
       async updateBook(bookId, bookData) {
         const result = await BookAPI.updateBook(bookId, bookData);
-        if (result.status !== 'success') {
-          throw new Error(result.message);
-        }
+        if (result.status !== 'success') throw new Error(result.message);
         return result;
       },
       async deleteBook(bookId) {
         const result = await BookAPI.deleteBook(bookId);
-        if (result.status !== 'success') {
-          throw new Error(result.message);
-        }
+        if (result.status !== 'success') throw new Error(result.message);
         return result;
-      },
-      clearCache() {
-        BookAPI.clearCache();
       }
     };
 
@@ -168,7 +168,7 @@
       }
     });
 
-    // ==================== ESCAPE HTML ====================
+    // ==================== HELPERS ====================
     function escapeHTML(value) {
       return String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;',
@@ -179,7 +179,6 @@
       })[char]);
     }
 
-    // ==================== ENCODE ACTION VALUE ====================
     function encodeActionValue(value) {
       return encodeURIComponent(String(value ?? '')).replace(/'/g, '%27');
     }
@@ -188,9 +187,12 @@
       return decodeURIComponent(value);
     }
 
-    // ==================== CHECK BOOK STATUS ====================
     function isAdminBookActive(book) {
       return String(book.status ?? '').trim().toLowerCase() === 'active';
+    }
+
+    function getGenreBadgeClass(genre) {
+      return GENRE_BADGE_MAP[String(genre || '').trim()] || 'genre-default';
     }
 
     // ==================== LOAD BOOKS DATA ====================
@@ -264,14 +266,14 @@
         const isActive = isAdminBookActive(book);
         const statusText = isActive ? 'เปิดแสดงผล' : 'ปิดการแสดงผล';
         const nextStatus = isActive ? 'inactive' : 'active';
-        const coverUrl = typeof resolveBookCoverUrl === 'function'
+        const coverUrl = (typeof resolveBookCoverUrl === 'function'
           ? resolveBookCoverUrl(book.cover_url)
-          : book.cover_url || 'assets/logo.png';
+          : book.cover_url) || 'assets/logo.png';
         return `
           <tr id="row_${escapeHTML(bookId)}">
             <td>
               <div class="book-cell-info">
-                <img src="${escapeHTML(coverUrl || 'assets/logo.png')}"
+                <img src="${escapeHTML(coverUrl)}"
                   class="book-cell-cover"
                   alt="${escapeHTML(book.title || 'ภาพปกหนังสือ')}"
                   referrerpolicy="no-referrer"
@@ -284,7 +286,7 @@
               </div>
             </td>
             <td>
-              <span style="background:rgba(217,131,242,.12);color:var(--color-purple-dark);padding:4px 10px;border-radius:6px;font-weight:600;font-size:.82rem;">
+              <span class="genre-badge ${getGenreBadgeClass(book.genre)}">
                 ${escapeHTML(book.genre || '-')}
               </span>
             </td>
@@ -295,16 +297,19 @@
               </code>
             </td>
             <td>
-              <span class="status-badge ${isActive ? 'active' : 'inactive'}">
+              <button type="button"
+                class="status-badge status-badge-btn ${isActive ? 'active' : 'inactive'}"
+                onclick="toggleBookStatusAction('${safeId}','${nextStatus}')"
+                title="${isActive ? 'คลิกเพื่อปิดการแสดงผล' : 'คลิกเพื่อเปิดการแสดงผล'}">
                 <i class="fi ${isActive ? 'fi-sr-check' : 'fi-sr-cross'}"></i> ${statusText}
-              </span>
+              </button>
             </td>
             <td>
               <div class="table-actions-cell">
                 <button type="button" class="action-btn action-btn-toggle"
                   onclick="toggleBookStatusAction('${safeId}','${nextStatus}')"
-                  title="${isActive ? 'คลิกเพื่อปิดแสดงผล' : 'คลิกเพื่อเปิดแสดงผล'}">
-                  <i class="fi fi-rr-refresh"></i> ${isActive ? 'ปิด' : 'เปิด'}
+                  title="${isActive ? 'คลิกเพื่อปิดการแสดงผล' : 'คลิกเพื่อเปิดการแสดงผล'}">
+                  <i class="fi fi-rr-refresh"></i> ${isActive ? 'ปิดการแสดงผล' : 'เปิดแสดงผล'}
                 </button>
                 <button type="button" class="action-btn action-btn-edit"
                   onclick="openEditBookModal('${safeId}')" title="แก้ไข">
@@ -323,10 +328,8 @@
     // ==================== FILTER BOOKS ====================
     function applyBooksFilter(resetPage = true) {
       if (adminBooksLoading || adminBooksError) return;
-      const searchInput = document.getElementById('adminBookSearch');
-      const statusInput = document.getElementById('statusFilterSelect');
-      const q = (searchInput?.value || '').toLowerCase().trim();
-      const statusFilter = statusInput?.value || 'all';
+      const q = (document.getElementById('adminBookSearch')?.value || '').toLowerCase().trim();
+      const statusFilter = document.getElementById('statusFilterSelect')?.value || 'all';
       let filtered = [...allSheetBooks];
       if (statusFilter === 'active') {
         filtered = filtered.filter(book => isAdminBookActive(book));
@@ -352,10 +355,9 @@
       adminCurrentPage = Math.max(1, Math.min(adminCurrentPage, totalPages));
       const startIndex = (adminCurrentPage - 1) * ADMIN_BOOKS_PER_PAGE;
       const endIndex = Math.min(startIndex + ADMIN_BOOKS_PER_PAGE, totalBooks);
-      const pageBooks = filteredAdminBooks.slice(startIndex, endIndex);
       const badge = document.getElementById('booksCountBadge');
       const pageInfo = document.getElementById('adminBooksPageInfo');
-      renderTableRows(pageBooks);
+      renderTableRows(filteredAdminBooks.slice(startIndex, endIndex));
       if (badge) {
         badge.textContent = totalBooks === allSheetBooks.length
           ? `${totalBooks} เล่ม`
@@ -384,9 +386,7 @@
         button.disabled = disabled;
         button.dataset.page = String(page);
         if (active) button.setAttribute('aria-current', 'page');
-        if (/^\d+$/.test(text)) {
-          button.setAttribute('aria-label', `หน้าที่ ${page}`);
-        }
+        if (/^\d+$/.test(text)) button.setAttribute('aria-label', `หน้าที่ ${page}`);
         button.addEventListener('click', () => changeAdminBooksPage(page));
         fragment.appendChild(button);
       }
@@ -418,8 +418,7 @@
       if (page < 1 || page > totalPages || page === adminCurrentPage) return;
       adminCurrentPage = page;
       renderAdminBooksPage();
-      const currentButton = document.querySelector('#adminBooksPagination [aria-current="page"]');
-      currentButton?.focus({ preventScroll: true });
+      document.querySelector('#adminBooksPagination [aria-current="page"]')?.focus({ preventScroll: true });
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       document.querySelector('.books-toolbar')?.scrollIntoView({
         behavior: reduceMotion ? 'auto' : 'smooth',
@@ -430,16 +429,45 @@
     // ==================== TOGGLE BOOK STATUS ====================
     async function toggleBookStatusAction(encodedBookId, nextStatus) {
       const bookId = decodeActionValue(encodedBookId);
+      if (!bookId || pendingStatusToggleIds.has(bookId)) return;
+
+      const targetBook = allSheetBooks.find(
+        item => String(item.book_id || item.id) === bookId
+      );
+      if (!targetBook) {
+        showToast('ไม่พบข้อมูลหนังสือที่ต้องการปรับสถานะ', 'error');
+        return;
+      }
+
+      pendingStatusToggleIds.add(bookId);
+      const row = document.getElementById(`row_${bookId}`);
+      const toggleButtons = row
+        ? row.querySelectorAll('.status-badge-btn, .action-btn-toggle')
+        : [];
+      const toggleBtn = row?.querySelector('.action-btn-toggle');
+      const originalBtnHTML = toggleBtn ? toggleBtn.innerHTML : '';
+
+      toggleButtons.forEach(btn => { btn.disabled = true; });
+      if (toggleBtn) {
+        toggleBtn.innerHTML = '<i class="fi fi-rr-spinner"></i> กำลังบันทึก...';
+      }
+
       try {
         showToast('กำลังปรับสถานะใน Google Sheets...', 'info');
-        const result = await AdminBooksAPI.updateBook(bookId, {
-          status: nextStatus
-        });
-        showToast(result.message, 'success');
-        await loadBooksData();
+        const result = await AdminBooksAPI.updateBook(bookId, { status: nextStatus });
+        targetBook.status = nextStatus;
+        applyBooksFilter(false);
+        showToast(
+          result.message || (nextStatus === 'active' ? 'เปิดการแสดงผลสำเร็จ' : 'ปิดการแสดงผลสำเร็จ'),
+          'success'
+        );
       } catch (error) {
-        console.error(error);
+        console.error('ปรับสถานะไม่สำเร็จ:', error);
         showToast(error.message || 'ปรับสถานะไม่สำเร็จ', 'error');
+        toggleButtons.forEach(btn => { btn.disabled = false; });
+        if (toggleBtn) toggleBtn.innerHTML = originalBtnHTML;
+      } finally {
+        pendingStatusToggleIds.delete(bookId);
       }
     }
 
@@ -457,11 +485,6 @@
         console.error(error);
         showToast(error.message || 'ลบข้อมูลไม่สำเร็จ', 'error');
       }
-    }
-
-    // ==================== ADD BOOK MODAL ====================
-    function openAddBookModal() {
-      showBookFormModal(null);
     }
 
     // ==================== EDIT BOOK MODAL ====================
@@ -566,14 +589,11 @@
                 </div>
                 <div class="form-group full-width">
                   <label>เนื้อเรื่องตัวอย่าง / คำโปรย (Content) *</label>
-
                   <div class="book-editor-wrapper">
                     <div id="bf_content_editor"></div>
                   </div>
-
                   <small class="book-editor-hint">
-                    Tab: เว้นย่อหน้า | Shift + Tab: ลดย่อหน้า
-                    | Ctrl + Z: ย้อนกลับ
+                    Tab: เว้นย่อหน้า | Shift + Tab: ลดย่อหน้า | Ctrl + Z: ย้อนกลับ
                   </small>
                 </div>
                 <div class="form-group">
@@ -604,14 +624,9 @@
     // ==================== SAVE BOOK FORM ====================
     async function submitBookForm(event, encodedExistingId) {
       event.preventDefault();
-      const form = event.currentTarget;
-      const submitButton = form.querySelector('button[type="submit"]');
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
       if (submitButton?.disabled) return;
-      const existingId = encodedExistingId
-        ? decodeActionValue(encodedExistingId) : '';
-      const existingBook = allSheetBooks.find(book =>
-        String(book.book_id || book.id) === existingId
-      );
+      const existingId = encodedExistingId ? decodeActionValue(encodedExistingId) : '';
 
       if (!bookContentEditor || !bookContentEditor.getText().trim()) {
         showToast('กรุณากรอกเนื้อหาตัวอย่าง', 'error');
@@ -626,8 +641,7 @@
         pub_year: document.getElementById('bf_pub_year').value.trim(),
         genre: document.getElementById('bf_genre').value,
         read_time: Number(document.getElementById('bf_read_time').value),
-        excerpt_type: document.getElementById('bf_excerpt_type')?.value
-          ?? existingBook?.excerpt_type ?? '',
+        excerpt_type: document.getElementById('bf_excerpt_type').value.trim(),
         call_number: document.getElementById('bf_call_number').value.trim(),
         ISBN: document.getElementById('bf_isbn').value.trim(),
         cover_url: document.getElementById('bf_cover_url').value.trim(),

@@ -231,7 +231,6 @@
     </div>
     
     <!-- ==================== ADMIN ACTIVITY LOGS ==================== -->
-
     <div class="admin-table-container">
       <div class="table-toolbar">
         <div style="font-size: 1.15rem; font-weight: 700;
@@ -362,6 +361,10 @@
       return new Date(0);
     }
 
+    function getUserVisits() {
+      return rawVisits.filter(visit => visit.accountType !== 'admin');
+    }
+
     function subscribeRealtimeStats() {
       unsubscribes.forEach(fn => fn());
       unsubscribes = [];
@@ -419,35 +422,28 @@
     }
 
     function updateAllStatsUI() {
+      const userVisits = getUserVisits();
+      const adminVisits = rawVisits.filter(visit => visit.accountType === 'admin');
 
-      const userVisits = rawVisits.filter(
-        visit => visit.accountType !== 'admin'
-      );
-      const adminVisits = rawVisits.filter(
-        visit => visit.accountType === 'admin'
-      );
-      // อัปเดตการ์ดและกราฟสถิติเดิม
+      // อัปเดตการ์ดและกราฟสถิติเฉพาะผู้ใช้จริง (ไม่รวมแอดมิน)
       updateMetricsCards();
-      renderHourlyChart(rawVisits);
+      renderHourlyChart(userVisits);
+
       // จัดกลุ่มประวัติเฉพาะผู้ใช้ทั่วไป
       groupedAccountLogs = groupVisitsByAccount(userVisits);
-      const totalPages = Math.max(
-        1,
-        Math.ceil(groupedAccountLogs.length / LOGS_PER_PAGE)
-      );
+      const totalPages = Math.max(1, Math.ceil(groupedAccountLogs.length / LOGS_PER_PAGE));
       if (currentLogsPage > totalPages) {
         currentLogsPage = totalPages;
       }
+
       // แสดงตารางผู้ใช้ทั่วไป
       renderAccountLogsTable();
       // แสดงตารางผู้ดูแลระบบแยกต่างหาก
-      renderAdminLogsTable(
-        groupVisitsByAccount(adminVisits)
-      );
+      renderAdminLogsTable(groupVisitsByAccount(adminVisits));
     }
 
     function updateMetricsCards() {
-      const visits = rawVisits.length;
+      const visits = getUserVisits().length;
       const opacClicks = rawOpacClicks.length;
       const conversion = visits > 0 ? ((opacClicks / visits) * 100).toFixed(1) : '0.0';
 
@@ -459,11 +455,10 @@
         const total = rawServiceFeedbacks.reduce((sum, f) => sum + (Number(f.score) || 0), 0);
         const avg = (total / rawServiceFeedbacks.length).toFixed(2);
         document.getElementById('statAvgRatingVal').textContent = `${avg} / 5.0`;
-        document.getElementById('statRatingCountLabel').textContent = `ความพึงพอใจบริการ (${rawServiceFeedbacks.length.toLocaleString()} รีวิว)`;
       } else {
         document.getElementById('statAvgRatingVal').textContent = 'ยังไม่มีรีวิว';
-        document.getElementById('statRatingCountLabel').textContent = 'ความพึงพอใจการให้บริการ';
       }
+      document.getElementById('statRatingCountLabel').textContent = 'ความพึงพอใจการให้บริการ';
     }
 
     function renderHourlyChart(visits) {
@@ -826,7 +821,7 @@
     }
 
     /**
-     * ส่งออกรายงานสถิติรายเดือนเป็นไฟล์ CSV (แยกข้อเสนอแนะบริการ กับ คะแนนรีวิวหนังสือ)
+     * ส่งออกรายงานสถิติรายเดือนเป็นไฟล์ CSV (ไม่นับรวมยอดแอดมิน)
      */
     function exportMonthlyCsv() {
       const monthInput = document.getElementById('csvExportMonth');
@@ -836,7 +831,7 @@
         return;
       }
 
-      const monthVisits = rawVisits.filter(v => (v.monthKey || AppState.getMonthKey(getDocDate(v))) === selectedMonth);
+      const monthVisits = getUserVisits().filter(v => (v.monthKey || AppState.getMonthKey(getDocDate(v))) === selectedMonth);
       const monthOpac = rawOpacClicks.filter(o => (o.monthKey || AppState.getMonthKey(getDocDate(o))) === selectedMonth);
       const monthFeedbacks = rawServiceFeedbacks.filter(f => (f.monthKey || AppState.getMonthKey(getDocDate(f))) === selectedMonth);
       const monthBookRatings = rawBookRatings.filter(r => (r.monthKey || AppState.getMonthKey(getDocDate(r))) === selectedMonth);

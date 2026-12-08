@@ -228,12 +228,16 @@
     async function loadQuickStats() {
       try {
         const stats = await AppState.fetchFirebaseStats();
-        document.getElementById('quickVisits').textContent = stats.visitCount.toLocaleString();
+        const userVisitCount = Array.isArray(stats.visits)
+          ? stats.visits.filter(v => v.accountType !== 'admin').length
+          : stats.visitCount;
+
+        document.getElementById('quickVisits').textContent = userVisitCount.toLocaleString();
         document.getElementById('quickOpac').textContent = stats.opacCount.toLocaleString();
 
         if (stats.ratingCount > 0) {
           document.getElementById('quickRating').textContent =
-            `${stats.avgRating.toFixed(2)} / 5.0 (${stats.ratingCount})`;
+            `${stats.avgRating.toFixed(2)} / 5.0`;
         } else {
           document.getElementById('quickRating').textContent = 'รอการประเมิน';
         }
@@ -245,7 +249,7 @@
       }
 
       try {
-        const books = await BookAPI.getAllBooks();
+        const books = await BookAPI.getAdminBooks();
         if (!Array.isArray(books)) throw new Error('Invalid book data');
         document.getElementById('quickTotalBooks').textContent = `${books.length} เล่ม`;
       } catch (error) {

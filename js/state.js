@@ -282,8 +282,13 @@ const AppState = {
       firebaseDb.collection('feedbacks').get()
     ]);
 
-    const visits = visitsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // นับเฉพาะยอดเข้าชมของผู้ใช้ทั่วไปและสมาชิก (ไม่รวมแอดมิน)
+    const visits = visitsSnap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(v => v.accountType !== 'admin');
+
     const opacClicks = opacSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
     // นับเฉพาะความพึงพอใจบริการ (แยกคะแนนรีวิวหนังสือออก)
     const feedbacks = feedbacksSnap.docs
       .map(d => ({ id: d.id, ...d.data() }))
@@ -303,7 +308,6 @@ const AppState = {
     };
   },
 
-  
   // Firebase Authentication
   async requireFirebaseUser() {
     const user = await new Promise((resolve, reject) => {
