@@ -1,6 +1,6 @@
 /**
- * Quick-Pick Automated Book - State Management
- * Handles user authentication, favorites, reading history, comments, and Firebase statistics.
+- Quick-Pick Automated Book - State Management
+- Handles user authentication, favorites, reading history, comments, and Firebase statistics.
  */
 
 const AppState = {
@@ -11,6 +11,12 @@ const AppState = {
   COMMENTS_STORAGE_KEY: 'quickpick_comments',
   LIKED_COMMENTS_STORAGE_KEY: 'quickpick_liked_comments',
   STATS_STORAGE_KEY: 'quickpick_stats',
+
+  getScopedKey(baseKey) {
+    const user = this.getUser();
+    const scope = user ? (user.uid || user.id || user.username || user.email) : 'guest';
+    return `${baseKey}_${scope}`;
+  },
 
   getLikedComments() {
     try {
@@ -62,7 +68,7 @@ const AppState = {
 
   getFavorites() {
     try {
-      const favs = localStorage.getItem(this.FAVORITES_STORAGE_KEY);
+      const favs = localStorage.getItem(this.getScopedKey(this.FAVORITES_STORAGE_KEY));
       return favs ? JSON.parse(favs) : [];
     } catch {
       return [];
@@ -86,7 +92,7 @@ const AppState = {
       isFav = true;
     }
 
-    localStorage.setItem(this.FAVORITES_STORAGE_KEY, JSON.stringify(favs));
+    localStorage.setItem(this.getScopedKey(this.FAVORITES_STORAGE_KEY), JSON.stringify(favs));
     return { success: true, isFavorite: isFav };
   },
 
@@ -110,7 +116,7 @@ const AppState = {
         status: status
       });
       if (history.length > 100) history.pop();
-      localStorage.setItem(this.HISTORY_STORAGE_KEY, JSON.stringify(history));
+      localStorage.setItem(this.getScopedKey(this.HISTORY_STORAGE_KEY), JSON.stringify(history));
     } catch (e) {
       console.error('Error saving history', e);
     }
@@ -118,7 +124,7 @@ const AppState = {
 
   getHistory() {
     try {
-      const h = localStorage.getItem(this.HISTORY_STORAGE_KEY);
+      const h = localStorage.getItem(this.getScopedKey(this.HISTORY_STORAGE_KEY));
       return h ? JSON.parse(h) : [];
     } catch {
       return [];

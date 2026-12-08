@@ -98,13 +98,9 @@
   <footer class="site-footer" id="mainFooter"></footer>
 
   <!-- Firebase SDKs & Config -->
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-
   <script src="js/firebase-config.js"></script>
 
   <!-- JS Separation -->
@@ -149,7 +145,7 @@
           return `
             <div class="book-item-card" id="card_fav_${bookId}">
               <div class="book-item-cover">
-                <img src="${book.cover_url || 'assets/logo.png'}" alt="${book.title}" onerror="this.src='assets/logo.png';">
+                <img src="${resolveBookCoverUrl(book.cover_url)}" alt="${book.title}" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';">
                 <span class="book-item-badge"><i class="fi fi-rr-bookmark"></i> ${book.genre || 'นวนิยาย'}</span>
                 <span class="book-item-badge badge-time"><i class="fi fi-rr-clock"></i> ${book.read_time || '1'} นาที</span>
               </div>
@@ -189,7 +185,7 @@
 
     function clearAllFavorites() {
       if (confirm('คุณต้องการล้างรายการโปรดทั้งหมดใช่หรือไม่?')) {
-        localStorage.removeItem(AppState.FAVORITES_STORAGE_KEY);
+        localStorage.removeItem(AppState.getScopedKey(AppState.FAVORITES_STORAGE_KEY));
         showToast('ล้างรายการโปรดทั้งหมดเรียบร้อยแล้ว', 'success');
         loadFavoritesPage();
       }
