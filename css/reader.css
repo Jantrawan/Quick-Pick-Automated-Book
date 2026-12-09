@@ -134,10 +134,18 @@
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
-/* Font size variants */
+/* ==================== RESPONSIVE FONT SIZE ==================== */
 .reader-article-box.font-small .excerpt-text {
-  font-size: 14pt;
+  font-size: clamp(1rem, calc(0.95rem + 0.2vw), 1.08333rem);
   line-height: 1.85;
+}
+.reader-article-box.font-medium .excerpt-text {
+  font-size: clamp(1.16667rem, calc(1.11667rem + 0.2vw), 1.25rem);
+  line-height: 1.95;
+}
+.reader-article-box.font-large .excerpt-text {
+  font-size: clamp(1.5rem, calc(1.45rem + 0.2vw), 1.58333rem);
+  line-height: 2.05;
 }
 
 .reader-article-box.font-medium .excerpt-text {
