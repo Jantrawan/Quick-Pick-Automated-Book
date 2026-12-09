@@ -78,6 +78,7 @@ function renderNavbar() {
 
   if (user) {
     const isAdmin = user.role === 'admin';
+    const isMainAdmin = isAdmin && user.isMainAdmin === true;
     const avatarHtml = user.avatar
       ? `<img src="${user.avatar}" alt="${user.name || user.username}" class="nav-avatar-img">`
       : `<i class="fi fi-rr-user"></i>`;
@@ -105,7 +106,12 @@ function renderNavbar() {
         <a href="admin-comments.html" class="dropdown-item">
           <i class="fi fi-rr-comment-alt"></i> จัดการความคิดเห็น
         </a>
-      `;
+        ${isMainAdmin ? `
+          <a href="admin-users.html" class="dropdown-item">
+            <i class="fi fi-rr-users-alt"></i> จัดการสิทธิ์ผู้ใช้
+          </a>
+        ` : ''}
+              `;
     } else {
       menuItemsHtml = `
         <a href="profile.html" class="dropdown-item">

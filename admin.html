@@ -234,10 +234,20 @@
           if (typeof renderNavbar === 'function') renderNavbar();
 
           // แสดงเมนูจัดการสิทธิ์เฉพาะแอดมินหลัก
+          // แสดงเมนูตามระดับสิทธิ์ของผู้ดูแลระบบ
           const subnavUsersLink = document.getElementById('subnavUsersLink');
           const hubCardUsers = document.getElementById('hubCardUsers');
-          if (subnavUsersLink) subnavUsersLink.style.display = isMainAdmin ? '' : 'none';
-          if (hubCardUsers) hubCardUsers.style.display = isMainAdmin ? '' : 'none';
+          const adminHubGrid = document.querySelector('.admin-hub-grid');
+
+          if (subnavUsersLink) {
+            subnavUsersLink.style.display = isMainAdmin ? '' : 'none';
+          }
+          if (hubCardUsers) {
+            hubCardUsers.style.display = isMainAdmin ? '' : 'none';
+          }
+          if (adminHubGrid) {
+            adminHubGrid.classList.toggle('main-admin-grid', isMainAdmin);
+          }
 
           authStatus.style.display = 'none';
           wrapper.style.display = '';

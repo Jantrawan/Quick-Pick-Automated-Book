@@ -69,17 +69,24 @@
   border-color: var(--color-purple);
   box-shadow: 0 4px 12px rgba(217,131,242,0.3);
 }
+/* ==================== ADMIN HUB CARDS ==================== */
 .admin-hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(280px,1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
   margin-top: 8px;
+  align-items: stretch;
+}
+.admin-hub-grid.main-admin-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
 }
 .admin-hub-card {
+  min-width: 0;
   background: var(--color-bg-card);
   border: 2px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 32px 26px;
+  padding: 28px 22px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -89,7 +96,8 @@
   text-decoration: none;
   color: inherit;
 }
-.admin-hub-card:hover {
+.admin-hub-card:hover,
+.admin-hub-card:focus-visible {
   transform: translateY(-6px);
   border-color: var(--color-purple);
   box-shadow: var(--shadow-lg);
@@ -107,27 +115,60 @@
   height: 64px;
   border-radius: 20px;
   font-size: 2rem;
+  margin-bottom: 14px;
   transition: var(--transition);
 }
-.admin-hub-card:hover .admin-hub-card-icon {
-  background: var(--color-purple);
-  color: #fff;
+.admin-hub-card:hover .admin-hub-card-icon,
+.admin-hub-card:focus-visible .admin-hub-card-icon {
+  background: var(--color-purple) !important;
+  color: #fff !important;
   transform: scale(1.08);
 }
 .admin-hub-card-title {
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+  line-height: 1.5;
 }
 .admin-hub-card-desc {
   color: var(--color-text-sub);
   font-size: 0.92rem;
-  line-height: 1.6;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 .admin-hub-card-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  min-height: 48px;
   margin-top: 8px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  font-size: 0.85rem;
+  text-align: center;
+  white-space: normal;
 }
+.main-admin-grid .admin-hub-card {
+  padding: 24px 18px;
+}
+@media (max-width: 1000px) {
+  .admin-hub-grid,
+  .admin-hub-grid.main-admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .admin-hub-grid,
+  .admin-hub-grid.main-admin-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-hub-card,
+  .main-admin-grid .admin-hub-card {
+    padding: 24px;
+  }
+}
+
 .btn-add-book-fit {
   width: fit-content !important;
   max-width: fit-content !important;
@@ -486,7 +527,8 @@
 /* ==================== DROPDOWN THEME ==================== */
 #statusFilterSelect,
 #bookForm .form-select,
-#reportStatusFilter {
+#reportStatusFilter,
+#roleFilterSelect {
   color-scheme: light;
   background-color: var(--color-bg-card);
   color: var(--color-text-main);
@@ -494,32 +536,38 @@
 }
 #statusFilterSelect option,
 #bookForm .form-select option,
-#reportStatusFilter option {
+#reportStatusFilter option,
+#roleFilterSelect option {
   background-color: #fff;
   color: #333;
 }
 [data-theme="dark"] #statusFilterSelect,
 [data-theme="dark"] #bookForm .form-select,
-[data-theme="dark"] #reportStatusFilter {
+[data-theme="dark"] #reportStatusFilter,
+[data-theme="dark"] #roleFilterSelect {
   color-scheme: dark;
+  background-color: var(--color-bg-card);
   color: #fff;
   border-color: var(--color-border);
 }
 [data-theme="dark"] #statusFilterSelect option,
 [data-theme="dark"] #bookForm .form-select option,
-[data-theme="dark"] #reportStatusFilter option {
+[data-theme="dark"] #reportStatusFilter option,
+[data-theme="dark"] #roleFilterSelect option {
   background-color: #292630;
   color: #fff;
 }
 #statusFilterSelect:focus,
 #bookForm .form-select:focus,
-#reportStatusFilter:focus {
+#reportStatusFilter:focus,
+#roleFilterSelect:focus {
   border-color: var(--color-purple);
   outline: none;
 }
 #statusFilterSelect:focus-visible,
 #bookForm .form-select:focus-visible,
 #reportStatusFilter:focus-visible,
+#roleFilterSelect:focus-visible,
 .moderation-actions .action-btn:focus-visible {
   outline: 2px solid var(--color-purple);
   outline-offset: 2px;
@@ -655,17 +703,23 @@
 /* ==================== CSV EXPORT ==================== */
 .csv-export-group {
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
   gap: 10px;
   flex-wrap: wrap;
 }
+.csv-export-group .month-picker-input,
+.csv-export-group .btn-yellow {
+  height: 48px;
+  min-height: 48px;
+  box-sizing: border-box;
+}
 .month-picker-input {
-  height: 44px;
+  min-width: 195px;
   padding: 0 18px;
-  border: 1.5px solid var(--color-border);
+  border: 1.5px solid var(--color-purple);
   border-radius: var(--radius-full);
   background: var(--color-bg-card);
-  color: var(--color-text-main);
+  color: var(--color-purple);
   font-family: var(--font-heading);
   font-size: 0.92rem;
   font-weight: 600;
@@ -673,11 +727,20 @@
   color-scheme: light;
   outline: none;
   transition: var(--transition);
-  box-sizing: border-box;
+}
+.csv-export-group .btn-yellow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  white-space: nowrap;
+}
+.month-picker-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
 }
 .month-picker-input:hover {
   border-color: var(--color-purple);
-  color: var(--color-purple);
+  background: var(--color-purple-light);
   transform: translateY(-1px);
 }
 .month-picker-input:focus {
@@ -686,6 +749,18 @@
 }
 [data-theme="dark"] .month-picker-input {
   color-scheme: dark;
+}
+[data-theme="dark"] .month-picker-input:hover {
+  background: var(--color-bg-card);
+}
+@media (max-width: 600px) {
+  .csv-export-group {
+    width: 100%;
+  }
+  .csv-export-group .month-picker-input,
+  .csv-export-group .btn-yellow {
+    width: 100%;
+  }
 }
 
 /* ==================== RATING OVERVIEW ==================== */
