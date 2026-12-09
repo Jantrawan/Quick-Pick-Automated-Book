@@ -1,11 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ประวัติการอ่าน | Quick-Pick Automated Book</title>
-  
-  <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/home.css">
   <style>
@@ -24,6 +23,7 @@
       margin: 0 auto 24px;
       padding: 0 24px;
       display: flex;
+      flex-wrap: wrap;
       gap: 10px;
     }
     .history-container {
@@ -55,13 +55,15 @@
       display: flex;
       align-items: center;
       gap: 16px;
+      min-width: 0;
     }
     .history-cover {
       width: 56px;
       height: 78px;
+      flex-shrink: 0;
       border-radius: 8px;
       object-fit: cover;
-      background: #eee;
+      background: var(--color-bg-card);
     }
     .history-tag {
       display: inline-block;
@@ -71,8 +73,22 @@
       border-radius: var(--radius-full);
       margin-left: 8px;
     }
-    .tag-read { background: #dcfce7; color: #15803d; }
-    .tag-skipped { background: #f3e8ff; color: #7e22ce; }
+    .tag-read {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .tag-skipped {
+      background: #f3e8ff;
+      color: #7e22ce;
+    }
+    [data-theme="dark"] .tag-read {
+      background: rgba(34,197,94,0.15);
+      color: #86efac;
+    }
+    [data-theme="dark"] .tag-skipped {
+      background: rgba(168,85,247,0.16);
+      color: #d8b4fe;
+    }
     .btn-danger-outline {
       border: 1.5px solid #ef4444;
       color: #ef4444;
@@ -91,160 +107,347 @@
       background: #ef4444;
       color: #fff;
     }
+    .btn-danger-outline:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .history-message {
+      text-align: center;
+      padding: 70px 20px;
+      background: var(--color-bg-card);
+      border-radius: var(--radius-lg);
+      border: 1px dashed var(--color-border);
+    }
+    .history-message p {
+      color: var(--color-text-sub);
+      margin: 8px auto 24px;
+    }
+    .history-empty-icon {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: var(--color-purple-light);
+      color: var(--color-purple-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      margin: 0 auto 16px;
+    }
+    @media (max-width: 600px) {
+      .history-card {
+        flex-wrap: wrap;
+        padding: 14px;
+      }
+      .history-left {
+        width: 100%;
+        gap: 12px;
+      }
+      .history-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+      .history-tabs-row {
+        gap: 6px;
+      }
+      .history-container {
+        padding: 0 16px;
+      }
+      .page-header-banner {
+        padding: 0 16px;
+      }
+    }
   </style>
 </head>
 <body>
-
-  <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
 
-  <!-- Page Header -->
   <header class="page-header-banner">
     <div>
-      <h1 style="font-size: 1.8rem; display: flex; align-items: center; gap: 12px;">
-        <i class="fi fi-rr-time-past" style="color: var(--color-purple);"></i> ประวัติการอ่านและการสุ่ม
+      <h1 style="font-size:1.8rem;display:flex;align-items:center;gap:12px;">
+        <i class="fi fi-rr-time-past" style="color:var(--color-purple);"></i>
+        ประวัติการอ่านและการสุ่ม
       </h1>
-      <p style="color: var(--color-text-sub); font-size: 0.95rem; margin-top: 4px;">
+      <p style="color:var(--color-text-sub);font-size:0.95rem;margin-top:4px;">
         บันทึกเรื่องที่คุณเคยเข้าอ่าน หรือกดสุ่มผ่านไปแล้ว
       </p>
     </div>
-    <button class="btn-danger-outline" onclick="clearAllHistory()">
+    <button class="btn-danger-outline"
+            id="btnClearHistory"
+            onclick="clearAllHistory()"
+            disabled>
       <i class="fi fi-rr-trash"></i> ล้างประวัติทั้งหมด
     </button>
   </header>
 
-  <!-- Filter Tabs (ทั้งหมด, เข้าอ่านแล้ว, สุ่มผ่าน) -->
   <div class="history-tabs-row">
-    <button class="category-chip active" data-filter="all" onclick="filterHistory('all', this)">
+    <button class="category-chip active"
+            data-filter="all"
+            onclick="filterHistory('all',this)">
       ทั้งหมด
     </button>
-    <button class="category-chip" data-filter="read" onclick="filterHistory('read', this)">
+    <button class="category-chip"
+            data-filter="read"
+            onclick="filterHistory('read',this)">
       <i class="fi fi-rr-book-open-cover"></i> เข้าอ่านแล้ว
     </button>
-    <button class="category-chip" data-filter="skipped" onclick="filterHistory('skipped', this)">
+    <button class="category-chip"
+            data-filter="skipped"
+            onclick="filterHistory('skipped',this)">
       <i class="fi fi-rr-shuffle"></i> สุ่มผ่านไปแล้ว
     </button>
   </div>
 
-  <!-- History Items List -->
   <main class="history-container" id="historyListContainer">
-    <!-- Rendered by JS -->
+    <div class="history-message" role="status">
+      กำลังโหลดประวัติการอ่าน...
+    </div>
   </main>
 
-  <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
 
-  <!-- Firebase SDKs & Config -->
+  <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-
-  <!-- JS Separation -->
   <script src="js/books_data.js"></script>
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
+
   <script>
     let currentFilter = 'all';
+    let historyRenderVersion = 0;
+    let historyActionBusy = false;
 
-    document.addEventListener('DOMContentLoaded', () => {
-      renderHistoryList();
+    function escapeHistoryHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+    }
+
+    function safeHistoryCover(value) {
+      try {
+        const url = new URL(
+          resolveBookCoverUrl(value), document.baseURI
+        );
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          return 'assets/logo.png';
+        }
+        if (url.username || url.password) {
+          return 'assets/logo.png';
+        }
+        return escapeHistoryHTML(url.href);
+      } catch {
+        return 'assets/logo.png';
+      }
+    }
+
+    function updateClearHistoryButton(count) {
+      const button = document.getElementById('btnClearHistory');
+      if (button) {
+        button.disabled = count === 0 || historyActionBusy;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', renderHistoryList);
+
+    window.addEventListener('quickpick:library-changed', event => {
+      if (['history', 'all'].includes(event.detail?.type)) {
+        renderHistoryList();
+      }
     });
 
     function filterHistory(filter, btn) {
+      if (!['all', 'read', 'skipped'].includes(filter)) return;
       currentFilter = filter;
-      document.querySelectorAll('.history-tabs-row .category-chip').forEach(c => c.classList.remove('active'));
-      btn.classList.add('active');
+
+      document.querySelectorAll(
+        '.history-tabs-row .category-chip'
+      ).forEach(chip => chip.classList.remove('active'));
+
+      if (btn) btn.classList.add('active');
       renderHistoryList();
     }
 
-    function renderHistoryList() {
+    async function renderHistoryList() {
+      const version = ++historyRenderVersion;
       const container = document.getElementById('historyListContainer');
-      const allHistory = AppState.getHistory();
+      if (!container) return;
 
-      let filtered = allHistory;
-      if (currentFilter !== 'all') {
-        filtered = allHistory.filter(h => h.status === currentFilter);
-      }
-
-      if (filtered.length === 0) {
+      if (AppState._libraryUid !== firebaseAuth.currentUser?.uid) {
+        updateClearHistoryButton(0);
         container.innerHTML = `
-          <div style="text-align: center; padding: 70px 20px; background: var(--color-bg-card); border-radius: var(--radius-lg); border: 1px dashed var(--color-border);">
-            <div style="width: 70px; height: 70px; border-radius: 50%; background: var(--color-purple-light); color: var(--color-purple-dark); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 16px;">
-              <i class="fi fi-rr-time-past"></i>
-            </div>
-            <h3 style="margin-bottom: 8px;">ไม่พบประวัติการอ่าน</h3>
-            <p style="color: var(--color-text-sub); margin-bottom: 20px;">
-              เมื่อคุณเริ่มเข้าอ่านหรือสุ่มนวนิยาย รายการจะปรากฏที่นี่โดยอัตโนมัติ
-            </p>
-            <a href="index.html" class="btn-yellow">เริ่มสุ่มอ่านนิยาย</a>
-          </div>
-        `;
-        return;
+          <div class="history-message" role="status">
+            กำลังตรวจสอบข้อมูลประวัติ...
+          </div>`;
       }
 
-      container.innerHTML = filtered.map(item => {
-        const timeFormatted = formatTime(item.timestamp);
-        const isRead = item.status === 'read';
+      try {
+        await AppState.waitForLibrarySync();
+        if (version !== historyRenderVersion) return;
 
-        return `
-          <div class="history-card">
-            <div class="history-left">
-              <img src="${resolveBookCoverUrl(item.cover_url)}" class="history-cover" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';">
-              <div>
-                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
-                  <strong style="font-size: 1.05rem;">${item.title}</strong>
-                  <span class="history-tag ${isRead ? 'tag-read' : 'tag-skipped'}">
-                    ${isRead ? 'เข้าอ่าน' : 'สุ่มผ่าน'}
-                  </span>
-                </div>
-                <div style="font-size: 0.88rem; color: var(--color-text-sub); margin-top: 4px;">
-                  ${item.author || '-'} &bull; ${item.genre || 'นวนิยาย'} &bull; <code>${item.call_number || '-'}</code>
-                </div>
-                <div style="font-size: 0.8rem; color: var(--color-secondary); margin-top: 4px;">
-                  <i class="fi fi-rr-clock"></i> ${timeFormatted}
+        const allHistory = AppState.getHistory();
+        updateClearHistoryButton(allHistory.length);
+
+        const filtered = currentFilter === 'all'
+          ? allHistory
+          : allHistory.filter(item => item.status === currentFilter);
+
+        if (!filtered.length) {
+          container.innerHTML = `
+            <div class="history-message">
+              <div class="history-empty-icon">
+                <i class="fi fi-rr-time-past"></i>
+              </div>
+              <h3>ไม่พบประวัติการอ่าน</h3>
+              <p>เมื่อคุณเริ่มเข้าอ่านหรือสุ่มนวนิยาย รายการจะปรากฏที่นี่โดยอัตโนมัติ</p>
+              <a href="index.html" class="btn-yellow">
+                เริ่มสุ่มอ่านนิยาย
+              </a>
+            </div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(item => {
+          const bookId = String(item.book_id ?? item.id ?? '');
+          const isRead = item.status === 'read';
+          const timeFormatted = escapeHistoryHTML(formatTime(item.timestamp));
+
+          return `
+            <div class="history-card">
+              <div class="history-left">
+                <img src="${safeHistoryCover(item.cover_url)}"
+                     alt="${escapeHistoryHTML(item.title)}"
+                     class="history-cover"
+                     referrerpolicy="no-referrer"
+                     onerror="this.onerror=null;this.src='assets/logo.png';">
+                <div>
+                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
+                    <strong style="font-size:1.05rem;overflow-wrap:anywhere;">
+                      ${escapeHistoryHTML(item.title)}
+                    </strong>
+                    <span class="history-tag ${isRead ? 'tag-read' : 'tag-skipped'}">
+                      ${isRead ? 'เข้าอ่าน' : 'สุ่มผ่าน'}
+                    </span>
+                  </div>
+                  <div style="font-size:0.88rem;color:var(--color-text-sub);margin-top:4px;">
+                    ${escapeHistoryHTML(item.author || '-')}
+                    &bull;
+                    ${escapeHistoryHTML(item.genre || 'นวนิยาย')}
+                    &bull;
+                    <code>${escapeHistoryHTML(item.call_number || '-')}</code>
+                  </div>
+                  <div style="font-size:0.8rem;color:var(--color-secondary);margin-top:4px;">
+                    <i class="fi fi-rr-clock"></i> ${timeFormatted}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <a href="reader.html?id=${item.book_id}" class="btn-yellow" style="padding: 8px 18px; font-size: 0.88rem;">
-                อ่านอีกครั้ง
-              </a>
-              <button class="action-btn-delete" style="padding: 8px 12px; border-radius: var(--radius-full); border: none; cursor: pointer;" onclick="deleteHistoryItem('${item.book_id}')" title="ลบรายการนี้">
-                <i class="fi fi-rr-cross"></i>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
+              <div class="history-actions">
+                <a href="reader.html?id=${encodeURIComponent(bookId)}"
+                   class="btn-yellow"
+                   style="padding:8px 18px;font-size:0.88rem;">
+                  อ่านอีกครั้ง
+                </a>
+                <button type="button"
+                        class="action-btn-delete"
+                        style="padding:8px 12px;border-radius:var(--radius-full);border:none;cursor:pointer;"
+                        data-remove-history="${escapeHistoryHTML(bookId)}"
+                        title="ลบรายการนี้">
+                  <i class="fi fi-rr-cross"></i>
+                </button>
+              </div>
+            </div>`;
+        }).join('');
 
-    function formatTime(isoString) {
-      if (!isoString) return '';
-      try {
-        const date = new Date(isoString);
-        return date.toLocaleDateString('th-TH', { 
-          year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+        container.querySelectorAll('[data-remove-history]').forEach(button => {
+          button.onclick = () =>
+            deleteHistoryItem(button.dataset.removeHistory);
         });
-      } catch {
-        return isoString;
+
+      } catch (error) {
+        if (version !== historyRenderVersion) return;
+        console.error('History sync:', error);
+        updateClearHistoryButton(0);
+        container.innerHTML = `
+          <div class="history-message">
+            <p style="color:#ef4444;">ไม่สามารถโหลดประวัติการอ่านได้</p>
+            <button class="btn-yellow" onclick="location.reload()">
+              ลองใหม่
+            </button>
+          </div>`;
       }
     }
 
-    function deleteHistoryItem(bookId) {
-      let history = AppState.getHistory();
-      history = history.filter(h => h.book_id !== bookId);
-      localStorage.setItem(AppState.getScopedKey(AppState.HISTORY_STORAGE_KEY), JSON.stringify(history));
-      showToast('ลบรายการออกจากประวัติแล้ว', 'info');
-      renderHistoryList();
+    function formatTime(value) {
+      if (!value) return '';
+      const date = typeof value.toDate === 'function'
+        ? value.toDate()
+        : new Date(value);
+
+      if (Number.isNaN(date.getTime())) return '';
+
+      return date.toLocaleString('th-TH', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
     }
 
-    function clearAllHistory() {
-      if (confirm('คุณต้องการล้างประวัติการอ่านและการสุ่มทั้งหมดใช่หรือไม่?')) {
-        localStorage.removeItem(AppState.getScopedKey(AppState.HISTORY_STORAGE_KEY));
+    async function deleteHistoryItem(bookId) {
+      if (historyActionBusy) return;
+      historyActionBusy = true;
+      updateClearHistoryButton(AppState.getHistory().length);
+
+      try {
+        await AppState.removeHistory(bookId);
+        showToast('ลบรายการออกจากประวัติแล้ว', 'info');
+        await renderHistoryList();
+      } catch (error) {
+        console.error('Remove history:', error);
+        showToast('ไม่สามารถลบประวัติได้', 'error');
+      } finally {
+        historyActionBusy = false;
+        updateClearHistoryButton(AppState.getHistory().length);
+      }
+    }
+
+    async function clearAllHistory() {
+      if (historyActionBusy) return;
+
+      const user = firebaseAuth.currentUser;
+      const message = user && !user.isAnonymous
+        ? 'คุณต้องการล้างประวัติการอ่านและการสุ่มในทุกอุปกรณ์ใช่หรือไม่?'
+        : 'คุณต้องการล้างประวัติการอ่านในอุปกรณ์นี้ใช่หรือไม่?';
+
+      if (!confirm(message)) return;
+
+      historyActionBusy = true;
+      updateClearHistoryButton(AppState.getHistory().length);
+
+      try {
+        await AppState.clearHistory();
         showToast('ล้างประวัติทั้งหมดเรียบร้อยแล้ว', 'success');
-        renderHistoryList();
+        await renderHistoryList();
+      } catch (error) {
+        console.error('Clear history:', error);
+        showToast('ล้างประวัติไม่สำเร็จหรือไม่ครบทั้งหมด', 'error');
+      } finally {
+        historyActionBusy = false;
+        updateClearHistoryButton(AppState.getHistory().length);
       }
     }
   </script>

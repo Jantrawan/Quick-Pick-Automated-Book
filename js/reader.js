@@ -151,7 +151,7 @@ async function loadReaderBook() {
     }
 
     if (targetId) {
-      currentBook = books.find(b => (b.book_id || b.id) === targetId);
+      currentBook = books.find(b => String(b.book_id ?? b.id) === targetId);
     }
 
     if (!currentBook) {
@@ -160,7 +160,7 @@ async function loadReaderBook() {
 
     if (currentBook) {
       renderBookDetails(currentBook);
-      AppState.addToHistory(currentBook, 'read');
+      await AppState.addToHistory(currentBook, 'read');
     } else {
       document.getElementById('readerContentWrapper').innerHTML = `
         <div style="text-align: center; padding: 60px 20px;">
@@ -246,14 +246,27 @@ function renderBookDetails(book) {
   const bookId = book.book_id || book.id;
   updateFavoriteButtonState(bookId);
   if (btnFav) {
-    btnFav.onclick = () => {
-      const id = currentBook.book_id || currentBook.id;
-      const res = AppState.toggleFavorite(id);
-      if (!res.success) {
-        showToast(res.message, 'error');
-      } else {
-        updateFavoriteButtonState(id);
+    btnFav.onclick = async () => {
+      if (!currentBook || btnFav.disabled) return;
+      const id = String(currentBook.book_id ?? currentBook.id);
+      const uid = firebaseAuth.currentUser?.uid;
+      btnFav.disabled = true;
+      try {
+        const res = await AppState.toggleFavorite(id);
+        if (!res.success) {
+          showToast(res.message, 'error');
+          return;
+        }
+        if (firebaseAuth.currentUser?.uid !== uid) return;
+        if (String(currentBook?.book_id ?? currentBook?.id) === id) {
+          updateFavoriteButtonState(id);
+        }
         showToast(res.isFavorite ? 'บันทึกเป็นรายการโปรดแล้ว' : 'นำออกจากรายการโปรดแล้ว', 'success');
+      } catch (error) {
+        console.error('Favorite error:', error);
+        showToast('ไม่สามารถบันทึกรายการโปรดได้', 'error');
+      } finally {
+        btnFav.disabled = false;
       }
     };
   }
@@ -272,20 +285,29 @@ function updateFavoriteButtonState(bookId) {
     : '<i class="fi fi-rr-heart"></i>';
 }
 
-function handleRandomNext() {
-  if (currentBook) {
-    AppState.addToHistory(currentBook, 'skipped');
-  }
-
+let randomNextBusy = false;
+async function handleRandomNext() {
+  if (randomNextBusy) return;
   const nextBook = pickRandomBook(currentFilterTime);
-  if (nextBook) {
+  if (!nextBook || (currentBook && String(nextBook.book_id ?? nextBook.id) === String(currentBook.book_id ?? currentBook.id))) {
+    showToast('ไม่มีหนังสือเรื่องอื่นในหมวดหมู่นี้', 'info');
+    return;
+  }
+  randomNextBusy = true;
+  const uid = firebaseAuth.currentUser?.uid;
+  try {
+    if (currentBook) await AppState.addToHistory(currentBook, 'skipped');
+    if (firebaseAuth.currentUser?.uid !== uid) return;
     currentBook = nextBook;
     renderBookDetails(currentBook);
-    AppState.addToHistory(currentBook, 'read');
     window.scrollTo({ top: 80, behavior: 'smooth' });
     showToast(`สุ่มเรื่องใหม่: ${nextBook.title}`, 'info');
-  } else {
-    showToast('ไม่มีหนังสือเรื่องอื่นในหมวดหมู่นี้', 'info');
+    await AppState.addToHistory(currentBook, 'read');
+  } catch (error) {
+    console.error('Random book error:', error);
+    showToast('ไม่สามารถสุ่มหนังสือได้ กรุณาลองใหม่', 'error');
+  } finally {
+    randomNextBusy = false;
   }
 }
 
@@ -796,3 +818,9 @@ function renderFormattedBookContent(element, content) {
     element.textContent = 'ไม่สามารถแสดงเนื้อหาตัวอย่างได้';
   }
 }
+// Real-time Favorite Synchronization
+window.addEventListener('quickpick:library-changed', event => {
+  if (currentBook && ['favorites', 'all'].includes(event.detail?.type)) {
+    updateFavoriteButtonState(currentBook.book_id ?? currentBook.id);
+  }
+});

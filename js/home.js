@@ -660,7 +660,9 @@ async function handleToggleHomeFav(event, bookId, bookTitle = '') {
         typeof AppState.toggleFavorite !== 'function') {
       throw new Error('Favorite service is not available');
     }
+    const uid = firebaseAuth.currentUser?.uid;
     const result = await AppState.toggleFavorite(bookId);
+    if (firebaseAuth.currentUser?.uid !== uid) return;
     if (!result?.success) {
       if (typeof showToast === 'function') {
         showToast(result?.message || 'ไม่สามารถจัดการรายการโปรดได้', 'error');
@@ -848,3 +850,16 @@ function openQrCodeModal() {
   root.replaceChildren(backdrop);
   closeButton.focus();
 }
+
+// Real-time Favorite Synchronization
+function refreshHomeFavoriteButtons() {
+  document.querySelectorAll('.book-item-fav-btn[data-book-id]').forEach(button => {
+    const bookId = button.dataset.bookId;
+    if (!bookId) return;
+    const book = allBooks.find(item => String(item.book_id ?? item.id ?? '').trim() === bookId);
+    updateHomeFavoriteButton(button, AppState.isFavorite(bookId), book?.title || '');
+  });
+}
+window.addEventListener('quickpick:library-changed', event => {
+  if (['favorites', 'all'].includes(event.detail?.type)) refreshHomeFavoriteButtons();
+});

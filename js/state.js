@@ -83,68 +83,477 @@ const AppState = {
     return user !== null;
   },
 
-  getFavorites() {
+  // ========================================
+  // Favorites & Reading History - Cloud Sync
+  // ========================================
+
+  _libraryUid: null,
+  _libraryReady: null,
+  _favoritesCache: [],
+  _historyCache: [],
+  _libraryListeners: [],
+  _libraryVersion: 0,
+  _libraryError: null,
+
+  readLocalList(key) {
     try {
-      const favs = localStorage.getItem(this.getScopedKey(this.FAVORITES_STORAGE_KEY));
-      return favs ? JSON.parse(favs) : [];
+      const value = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(value) ? value : [];
     } catch {
       return [];
     }
   },
 
-  toggleFavorite(bookId) {
-    if (!this.isMember()) {
-      return { success: false, message: 'กรุณาเข้าสู่ระบบก่อนกดถูกใจหนังสือ' };
+  libraryDocumentId(bookId) {
+    const id = String(bookId ?? '').trim();
+    if (!id) throw new Error('INVALID_BOOK_ID');
+    return 'book_' + encodeURIComponent(id);
+  },
+
+  libraryCollection(uid, name) {
+    return firebaseDb.collection('users').doc(uid).collection(name);
+  },
+
+  notifyLibraryChanged(type = 'all') {
+    window.dispatchEvent(new CustomEvent('quickpick:library-changed', {
+      detail: { type }
+    }));
+  },
+
+  stopLibrarySync() {
+    this._libraryListeners.forEach(unsubscribe => unsubscribe());
+    this._libraryListeners = [];
+    this._favoritesCache = [];
+    this._historyCache = [];
+    this._libraryUid = null;
+    this._libraryError = null;
+  },
+
+  async getLibraryAuthUser() {
+    return new Promise((resolve, reject) => {
+      const unsubscribe = firebaseAuth.onAuthStateChanged(user => {
+        unsubscribe();
+        resolve(user && !user.isAnonymous ? user : null);
+      }, reject);
+    });
+  },
+
+  // จัดรูปแบบข้อมูลประวัติ
+  createHistoryRecord(book, status = 'read', timestamp = null) {
+    const bookId = String(book.book_id ?? book.id ?? '').trim();
+    if (!bookId) throw new Error('INVALID_BOOK_ID');
+
+    const parsedTime = Date.parse(timestamp || '');
+    return {
+      book_id: bookId,
+      title: String(book.title ?? '').slice(0, 500),
+      author: String(book.author ?? '').slice(0, 300),
+      cover_url: String(book.cover_url ?? '').slice(0, 2000),
+      call_number: String(book.call_number ?? '').slice(0, 200),
+      genre: String(book.genre ?? '').slice(0, 200),
+      timestamp: Number.isFinite(parsedTime)
+        ? new Date(parsedTime).toISOString()
+        : new Date().toISOString(),
+      status: status === 'skipped' ? 'skipped' : 'read'
+    };
+  },
+
+  // ย้ายข้อมูลเดิมของบัญชีขึ้น Firebase ครั้งแรก
+  async migrateLibraryData(uid) {
+    const marker = this.libraryCollection(uid, 'library_meta')
+      .doc('migration_v1');
+
+    const migrated = await marker.get({ source: 'server' });
+    if (migrated.exists) return;
+
+    const favorites = [...new Set(
+      this.readLocalList(`${this.FAVORITES_STORAGE_KEY}_${uid}`)
+        .map(id => String(id ?? '').trim())
+        .filter(Boolean)
+    )];
+
+    const history = this.readLocalList(
+      `${this.HISTORY_STORAGE_KEY}_${uid}`
+    ).filter(item => item && (item.book_id || item.id));
+
+    if (favorites.length + history.length > 400) {
+      throw new Error('MIGRATION_LIMIT_EXCEEDED');
     }
 
-    let favs = this.getFavorites();
-    const idx = favs.indexOf(bookId);
-    let isFav = false;
+    const favoriteRecords = favorites.map(id => ({
+      ref: this.libraryCollection(uid, 'favorites')
+        .doc(this.libraryDocumentId(id)),
+      data: {
+        book_id: id,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }
+    }));
 
-    if (idx !== -1) {
-      favs.splice(idx, 1);
-      isFav = false;
-    } else {
-      favs.push(bookId);
-      isFav = true;
+    const uniqueHistory = new Map();
+    history.forEach(item => {
+      const record = this.createHistoryRecord(
+        item, item.status, item.timestamp
+      );
+      const previous = uniqueHistory.get(record.book_id);
+      if (!previous || record.timestamp > previous.timestamp) {
+        uniqueHistory.set(record.book_id, record);
+      }
+    });
+
+    const historyRecords = [...uniqueHistory.values()].map(record => ({
+      ref: this.libraryCollection(uid, 'history')
+        .doc(this.libraryDocumentId(record.book_id)),
+      data: record
+    }));
+
+    const records = [...favoriteRecords, ...historyRecords];
+
+    await firebaseDb.runTransaction(async transaction => {
+      const markerSnapshot = await transaction.get(marker);
+      if (markerSnapshot.exists) return;
+
+      const snapshots = await Promise.all(
+        records.map(record => transaction.get(record.ref))
+      );
+
+      if (firebaseAuth.currentUser?.uid !== uid) {
+        throw new Error('SESSION_CHANGED');
+      }
+
+      records.forEach((record, index) => {
+        if (!snapshots[index].exists) {
+          transaction.set(record.ref, record.data);
+        }
+      });
+
+      transaction.set(marker, {
+        completed: true,
+        completedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+    // เก็บข้อมูล LocalStorage เดิมไว้เป็นข้อมูลสำรอง
+    // ไม่ใช้เป็นแหล่งข้อมูลหลักอีกต่อไป
+  },
+
+  // เริ่มโหลดและติดตามข้อมูลแบบ Real-time
+  async startLibrarySync(user) {
+    const version = ++this._libraryVersion;
+    this.stopLibrarySync();
+    this.notifyLibraryChanged();
+
+    if (!user || user.isAnonymous) return;
+
+    const uid = user.uid;
+    const verified = await this.requireFirebaseUser();
+
+    if (verified.uid !== uid ||
+        version !== this._libraryVersion) return;
+
+    await this.migrateLibraryData(uid);
+
+    if (version !== this._libraryVersion ||
+        firebaseAuth.currentUser?.uid !== uid) return;
+
+    this._libraryUid = uid;
+
+    const favoritesRef = this.libraryCollection(uid, 'favorites');
+    const historyRef = this.libraryCollection(uid, 'history');
+
+    const listen = (ref, type, apply) => new Promise((resolve, reject) => {
+      let initialized = false;
+
+      const unsubscribe = ref.onSnapshot(
+        { includeMetadataChanges: true },
+        snapshot => {
+          if (version !== this._libraryVersion ||
+              firebaseAuth.currentUser?.uid !== uid) {
+            resolve();
+            return;
+          }
+
+          // รอข้อมูลจากเซิร์ฟเวอร์สำหรับการโหลดครั้งแรก
+          if (!initialized && snapshot.metadata.fromCache) return;
+
+          apply(snapshot);
+          this.notifyLibraryChanged(type);
+
+          if (!initialized) {
+            initialized = true;
+            resolve();
+          }
+        },
+        error => {
+          if (version !== this._libraryVersion) {
+            resolve();
+            return;
+          }
+
+          this._libraryError = error;
+          console.error('Library sync:', error);
+          this.stopLibrarySync();
+          this._libraryError = error;
+          this.notifyLibraryChanged();
+          reject(error);
+        }
+      );
+
+      this._libraryListeners.push(unsubscribe);
+    });
+
+    await Promise.all([
+      listen(favoritesRef, 'favorites', snapshot => {
+        this._favoritesCache = snapshot.docs
+          .map(doc => doc.data().book_id)
+          .filter(id => id != null)
+          .map(String);
+      }),
+
+      listen(
+        historyRef.orderBy('timestamp', 'desc').limit(100),
+        'history',
+        snapshot => {
+          this._historyCache = snapshot.docs.map(doc => doc.data());
+        }
+      )
+    ]);
+  },
+
+  // รอให้ Firebase และข้อมูลบัญชีพร้อม
+  async waitForLibrarySync() {
+    const user = await this.getLibraryAuthUser();
+    if (!user) return null;
+
+    if (this._libraryReady) {
+      await this._libraryReady;
     }
 
-    localStorage.setItem(this.getScopedKey(this.FAVORITES_STORAGE_KEY), JSON.stringify(favs));
-    return { success: true, isFavorite: isFav };
+    if (this._libraryUid !== user.uid ||
+        this._libraryError) {
+      throw new Error('LIBRARY_SYNC_UNAVAILABLE');
+    }
+
+    return user;
+  },
+
+  // ========================================
+  // Favorites
+  // ========================================
+
+  getFavorites() {
+    const user = firebaseAuth.currentUser;
+
+    if (!user || user.isAnonymous ||
+        this._libraryUid !== user.uid) return [];
+
+    return [...this._favoritesCache];
   },
 
   isFavorite(bookId) {
-    const favs = this.getFavorites();
-    return favs.includes(bookId);
+    return this.getFavorites().includes(String(bookId));
   },
 
-  addToHistory(book, status = 'read') {
+  async toggleFavorite(bookId) {
     try {
-      let history = this.getHistory();
-      history = history.filter(h => (h.book_id || h.id) !== (book.book_id || book.id));
-      history.unshift({
-        book_id: book.book_id || book.id,
-        title: book.title,
-        author: book.author,
-        cover_url: book.cover_url,
-        call_number: book.call_number,
-        genre: book.genre,
-        timestamp: new Date().toISOString(),
-        status: status
-      });
-      if (history.length > 100) history.pop();
-      localStorage.setItem(this.getScopedKey(this.HISTORY_STORAGE_KEY), JSON.stringify(history));
-    } catch (e) {
-      console.error('Error saving history', e);
+      const user = await this.requireFirebaseUser();
+      await this.waitForLibrarySync();
+
+      const id = String(bookId);
+      const ref = this.libraryCollection(user.uid, 'favorites')
+        .doc(this.libraryDocumentId(id));
+
+      const isFavorite = await firebaseDb.runTransaction(
+        async transaction => {
+          const snapshot = await transaction.get(ref);
+
+          if (firebaseAuth.currentUser?.uid !== user.uid) {
+            throw new Error('SESSION_CHANGED');
+          }
+
+          if (snapshot.exists) {
+            transaction.delete(ref);
+            return false;
+          }
+
+          transaction.set(ref, {
+            book_id: id,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+
+          return true;
+        }
+      );
+
+      if (this._libraryUid === user.uid) {
+        this._favoritesCache = this._favoritesCache.filter(
+          item => item !== id
+        );
+        if (isFavorite) this._favoritesCache.push(id);
+        this.notifyLibraryChanged('favorites');
+      }
+
+      return { success: true, isFavorite };
+
+    } catch (error) {
+      console.error('Toggle favorite:', error);
+
+      const messages = {
+        AUTH_REQUIRED: 'กรุณาเข้าสู่ระบบก่อนกดถูกใจหนังสือ',
+        ACCOUNT_BLOCKED: 'บัญชีของคุณถูกระงับการใช้งาน',
+        SESSION_CHANGED: 'บัญชีมีการเปลี่ยนแปลง กรุณาลองใหม่'
+      };
+
+      return {
+        success: false,
+        message: messages[error.message]
+          || 'ไม่สามารถบันทึกรายการโปรดได้ กรุณาลองใหม่'
+      };
     }
   },
 
+  async removeFavorite(bookId) {
+    const user = await this.requireFirebaseUser();
+    await this.waitForLibrarySync();
+
+    const id = String(bookId);
+    await this.libraryCollection(user.uid, 'favorites')
+      .doc(this.libraryDocumentId(id)).delete();
+
+    if (this._libraryUid === user.uid) {
+      this._favoritesCache = this._favoritesCache.filter(
+        item => item !== id
+      );
+      this.notifyLibraryChanged('favorites');
+    }
+  },
+
+  async clearFavorites() {
+    await this.clearLibraryCollection('favorites');
+  },
+
+  // ========================================
+  // Reading History
+  // ========================================
+
   getHistory() {
+    const user = firebaseAuth.currentUser;
+
+    if (!user || user.isAnonymous) {
+      return this.readLocalList(
+        `${this.HISTORY_STORAGE_KEY}_guest`
+      );
+    }
+
+    if (this._libraryUid !== user.uid) return [];
+
+    return [...this._historyCache];
+  },
+
+  async addToHistory(book, status = 'read') {
     try {
-      const h = localStorage.getItem(this.getScopedKey(this.HISTORY_STORAGE_KEY));
-      return h ? JSON.parse(h) : [];
-    } catch {
-      return [];
+      const record = this.createHistoryRecord(book, status);
+      const user = await this.getLibraryAuthUser();
+
+      // Guest ใช้ข้อมูลเฉพาะเครื่องเหมือนเดิม
+      if (!user) {
+        const key = `${this.HISTORY_STORAGE_KEY}_guest`;
+        let history = this.readLocalList(key);
+
+        history = history.filter(item =>
+          String(item.book_id ?? item.id) !== record.book_id
+        );
+
+        history.unshift(record);
+        localStorage.setItem(key, JSON.stringify(history.slice(0, 100)));
+        this.notifyLibraryChanged('history');
+        return true;
+      }
+
+      const verified = await this.requireFirebaseUser();
+      await this.waitForLibrarySync();
+
+      if (verified.uid !== user.uid ||
+          firebaseAuth.currentUser?.uid !== user.uid) {
+        throw new Error('SESSION_CHANGED');
+      }
+
+      await this.libraryCollection(user.uid, 'history')
+        .doc(this.libraryDocumentId(record.book_id))
+        .set(record);
+
+      return true;
+
+    } catch (error) {
+      console.error('Save reading history:', error);
+
+      if (typeof showToast === 'function') {
+        showToast('ไม่สามารถบันทึกประวัติการอ่านได้', 'error');
+      }
+
+      return false;
+    }
+  },
+
+  async removeHistory(bookId) {
+    const user = await this.getLibraryAuthUser();
+    const id = String(bookId);
+
+    if (!user) {
+      const key = `${this.HISTORY_STORAGE_KEY}_guest`;
+      const history = this.readLocalList(key).filter(item =>
+        String(item.book_id ?? item.id) !== id
+      );
+
+      localStorage.setItem(key, JSON.stringify(history));
+      this.notifyLibraryChanged('history');
+      return;
+    }
+
+    const verified = await this.requireFirebaseUser();
+    await this.waitForLibrarySync();
+
+    if (verified.uid !== user.uid) throw new Error('SESSION_CHANGED');
+
+    await this.libraryCollection(user.uid, 'history')
+      .doc(this.libraryDocumentId(id)).delete();
+  },
+
+  async clearHistory() {
+    const user = await this.getLibraryAuthUser();
+
+    if (!user) {
+      localStorage.removeItem(`${this.HISTORY_STORAGE_KEY}_guest`);
+      this.notifyLibraryChanged('history');
+      return;
+    }
+
+    await this.clearLibraryCollection('history');
+  },
+
+  // ล้างข้อมูลออนไลน์ครั้งละไม่เกิน 400 Documents
+  async clearLibraryCollection(name) {
+    if (!['favorites', 'history'].includes(name)) {
+      throw new Error('INVALID_COLLECTION');
+    }
+
+    const user = await this.requireFirebaseUser();
+    await this.waitForLibrarySync();
+
+    const ref = this.libraryCollection(user.uid, name);
+    const snapshot = await ref.get({ source: 'server' });
+
+    for (let i = 0; i < snapshot.docs.length; i += 400) {
+      if (firebaseAuth.currentUser?.uid !== user.uid) {
+        throw new Error('SESSION_CHANGED');
+      }
+
+      const batch = firebaseDb.batch();
+
+      snapshot.docs.slice(i, i + 400).forEach(doc => {
+        batch.delete(doc.ref);
+      });
+
+      await batch.commit();
     }
   },
 
@@ -806,3 +1215,27 @@ AppState.getMonthlyBookRatings = async function () {
     );
 
 };
+
+// ========================================
+// Initialize Personal Library Synchronization
+// ========================================
+
+if (
+  typeof firebaseAuth !== 'undefined' &&
+  firebaseAuth &&
+  typeof firebaseDb !== 'undefined' &&
+  firebaseDb
+) {
+  firebaseAuth.onAuthStateChanged(user => {
+    AppState._libraryReady = AppState.startLibrarySync(user);
+
+    AppState._libraryReady.catch(error => {
+      console.error('Initialize library sync:', error);
+
+      if (firebaseAuth.currentUser?.uid === user?.uid) {
+        AppState._libraryError = error;
+        AppState.notifyLibraryChanged();
+      }
+    });
+  });
+}

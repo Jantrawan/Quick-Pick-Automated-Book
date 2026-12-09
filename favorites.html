@@ -1,11 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>รายการโปรด | Quick-Pick Automated Book</title>
-  
-  <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/home.css">
   <style>
@@ -23,6 +22,7 @@
       font-size: 1.8rem;
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
     }
     .page-title-group p {
@@ -59,24 +59,56 @@
       background: #ef4444;
       color: #fff;
     }
+    .btn-danger-outline:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .favorite-message {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 70px 20px;
+      background: var(--color-bg-card);
+      border-radius: var(--radius-lg);
+      border: 1px dashed var(--color-border);
+    }
+    .favorite-message p {
+      color: var(--color-text-sub);
+      margin: 8px auto 24px;
+      max-width: 450px;
+    }
+    .favorite-empty-icon {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: #fee2e2;
+      color: #e11d48;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      margin: 0 auto 18px;
+    }
+    [data-theme="dark"] .favorites-count-badge,
+    [data-theme="dark"] .favorite-empty-icon {
+      background: rgba(225, 29, 72, 0.16);
+      color: #fda4af;
+    }
   </style>
 </head>
 <body>
-
-  <!-- Dynamic Header & Navbar -->
   <nav class="navbar" id="mainNavbar"></nav>
 
-  <!-- Page Header -->
   <header class="page-header-banner">
     <div class="page-title-group">
       <h1>
-        <i class="fi fi-sr-heart" style="color: #e11d48;"></i> รายการโปรดของฉัน
+        <i class="fi fi-sr-heart" style="color:#e11d48;"></i>
+        รายการโปรดของฉัน
         <span class="favorites-count-badge" id="favCountBadge">0 เล่ม</span>
       </h1>
       <p>รวบรวมหนังสือนวนิยายที่คุณชื่นชอบ เพื่อการกลับมาอ่านหรือเตรียมยืมที่ห้องสมุด</p>
     </div>
-    <div style="display: flex; gap: 12px; align-items: center;">
-      <button class="btn-danger-outline" onclick="clearAllFavorites()">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+      <button class="btn-danger-outline" id="btnClearFavorites" onclick="clearAllFavorites()" disabled>
         <i class="fi fi-rr-trash"></i> ล้างรายการโปรดทั้งหมด
       </button>
       <a href="index.html" class="btn-yellow">
@@ -85,109 +117,251 @@
     </div>
   </header>
 
-  <!-- Books Grid -->
   <main class="books-section">
     <div class="books-grid" id="favoritesGrid">
-      <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--color-text-sub);">
+      <div class="favorite-message" role="status">
         กำลังโหลดรายการโปรดของคุณ...
       </div>
     </div>
   </main>
 
-  <!-- Dynamic Footer -->
   <footer class="site-footer" id="mainFooter"></footer>
 
-  <!-- Firebase SDKs & Config -->
+  <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="js/firebase-config.js"></script>
-
-  <!-- JS Separation -->
   <script src="js/books_data.js"></script>
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
+
   <script>
-    document.addEventListener('DOMContentLoaded', async () => {
-      await loadFavoritesPage();
+    let favoriteRenderVersion = 0;
+    let favoriteBooksPromise = null;
+    let favoriteActionBusy = false;
+
+    function escapeFavoriteHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+    }
+
+    function safeFavoriteCover(value) {
+      try {
+        const url = new URL(
+          resolveBookCoverUrl(value), document.baseURI
+        );
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          return 'assets/logo.png';
+        }
+        if (url.username || url.password) {
+          return 'assets/logo.png';
+        }
+        return escapeFavoriteHTML(url.href);
+      } catch {
+        return 'assets/logo.png';
+      }
+    }
+
+    function setFavoriteCount(count) {
+      const badge = document.getElementById('favCountBadge');
+      const button = document.getElementById('btnClearFavorites');
+      if (badge) badge.textContent = `${count} เล่ม`;
+      if (button) button.disabled = count === 0 || favoriteActionBusy;
+    }
+
+    document.addEventListener('DOMContentLoaded', loadFavoritesPage);
+
+    window.addEventListener('quickpick:library-changed', event => {
+      if (['favorites', 'all'].includes(event.detail?.type)) {
+        loadFavoritesPage();
+      }
     });
 
     async function loadFavoritesPage() {
+      const version = ++favoriteRenderVersion;
       const grid = document.getElementById('favoritesGrid');
-      const badge = document.getElementById('favCountBadge');
-      const favIds = AppState.getFavorites();
+      if (!grid) return;
 
-      if (badge) badge.textContent = `${favIds.length} เล่ม`;
-
-      if (favIds.length === 0) {
+      if (AppState._libraryUid !== firebaseAuth.currentUser?.uid) {
+        setFavoriteCount(0);
         grid.innerHTML = `
-          <div style="grid-column: 1 / -1; text-align: center; padding: 80px 20px; background: var(--color-bg-card); border-radius: var(--radius-lg); border: 1px dashed var(--color-border);">
-            <div style="width: 80px; height: 80px; border-radius: 50%; background: #fee2e2; color: #e11d48; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto 18px;">
-              <i class="fi fi-rr-heart"></i>
-            </div>
-            <h3 style="margin-bottom: 8px;">ยังไม่มีหนังสือนวนิยายในรายการโปรด</h3>
-            <p style="color: var(--color-text-sub); max-width: 450px; margin: 0 auto 24px; font-size: 0.95rem;">
-              เมื่อคุณอ่านตัวอย่างและถูกใจเรื่องไหน สามารถกดที่รูปหัวใจเพื่อบันทึกไว้ในหน้านี้ได้ทันที
-            </p>
-            <a href="index.html" class="btn-yellow">สำรวจคลังนิยายเลย</a>
-          </div>
-        `;
-        return;
+          <div class="favorite-message" role="status">
+            กำลังตรวจสอบข้อมูลบัญชี...
+          </div>`;
       }
 
       try {
-        const allBooks = await BookAPI.getAllBooks();
-        const favBooks = allBooks.filter(b => favIds.includes(b.book_id || b.id));
+        const user = await AppState.waitForLibrarySync();
+        if (version !== favoriteRenderVersion) return;
+
+        if (!user) {
+          setFavoriteCount(0);
+          grid.innerHTML = `
+            <div class="favorite-message">
+              <div class="favorite-empty-icon">
+                <i class="fi fi-rr-user"></i>
+              </div>
+              <h3>กรุณาเข้าสู่ระบบ</h3>
+              <p>เข้าสู่ระบบเพื่อดูรายการโปรดของคุณจากทุกอุปกรณ์</p>
+              <a href="login.html" class="btn-yellow">เข้าสู่ระบบ</a>
+            </div>`;
+          return;
+        }
+
+        const favIds = AppState.getFavorites().map(String);
+        setFavoriteCount(favIds.length);
+
+        if (!favIds.length) {
+          grid.innerHTML = `
+            <div class="favorite-message">
+              <div class="favorite-empty-icon">
+                <i class="fi fi-rr-heart"></i>
+              </div>
+              <h3>ยังไม่มีหนังสือนวนิยายในรายการโปรด</h3>
+              <p>กดรูปหัวใจเพื่อบันทึกหนังสือที่คุณชื่นชอบ</p>
+              <a href="index.html" class="btn-yellow">สำรวจคลังนิยายเลย</a>
+            </div>`;
+          return;
+        }
+
+        if (!favoriteBooksPromise) {
+          favoriteBooksPromise = BookAPI.getAllBooks().catch(error => {
+            favoriteBooksPromise = null;
+            throw error;
+          });
+        }
+
+        const allBooks = await favoriteBooksPromise;
+
+        if (
+          version !== favoriteRenderVersion ||
+          firebaseAuth.currentUser?.uid !== user.uid
+        ) return;
+
+        const idSet = new Set(favIds);
+        const favBooks = allBooks.filter(book =>
+          idSet.has(String(book.book_id ?? book.id))
+        );
 
         grid.innerHTML = favBooks.map(book => {
-          const bookId = book.book_id || book.id;
+          const bookId = String(book.book_id ?? book.id);
+          const encodedId = encodeURIComponent(bookId);
+          const title = escapeFavoriteHTML(book.title);
+          const author = escapeFavoriteHTML(book.author || 'ไม่ระบุผู้แต่ง');
+          const genre = escapeFavoriteHTML(book.genre || 'นวนิยาย');
+          const time = escapeFavoriteHTML(book.read_time || '1');
+          const callNumber = escapeFavoriteHTML(book.call_number || '-');
+
           return `
-            <div class="book-item-card" id="card_fav_${bookId}">
+            <div class="book-item-card">
               <div class="book-item-cover">
-                <img src="${resolveBookCoverUrl(book.cover_url)}" alt="${book.title}" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';">
-                <span class="book-item-badge"><i class="fi fi-rr-bookmark"></i> ${book.genre || 'นวนิยาย'}</span>
-                <span class="book-item-badge badge-time"><i class="fi fi-rr-clock"></i> ${book.read_time || '1'} นาที</span>
+                <a href="reader.html?id=${encodedId}">
+                  <img src="${safeFavoriteCover(book.cover_url)}"
+                       alt="${title}"
+                       referrerpolicy="no-referrer"
+                       onerror="this.onerror=null;this.src='assets/logo.png';">
+                </a>
+                <span class="book-item-badge">
+                  <i class="fi fi-rr-bookmark"></i> ${genre}
+                </span>
+                <span class="book-item-badge badge-time">
+                  <i class="fi fi-rr-clock"></i> ${time} นาที
+                </span>
               </div>
               <div class="book-item-content">
                 <div>
-                  <h4 class="book-item-title">${book.title}</h4>
+                  <h4 class="book-item-title">${title}</h4>
                   <div class="book-item-author">
-                    <i class="fi fi-rr-feather"></i> <span>${book.author || 'ไม่ระบุผู้แต่ง'}</span>
+                    <i class="fi fi-rr-feather"></i>
+                    <span>${author}</span>
                   </div>
-                  <div style="font-size: 0.8rem; color: var(--color-secondary); margin-top: 4px;">
-                    <i class="fi fi-rr-barcode"></i> ${book.call_number || '-'}
+                  <div style="font-size:0.8rem;color:var(--color-secondary);margin-top:4px;">
+                    <i class="fi fi-rr-barcode"></i> ${callNumber}
                   </div>
                 </div>
                 <div class="book-item-actions">
-                  <a href="reader.html?id=${bookId}" class="book-item-read-btn">
+                  <a href="reader.html?id=${encodedId}" class="book-item-read-btn">
                     เข้าอ่านเรื่องนี้
                   </a>
-                  <button class="book-item-fav-btn favorited" onclick="removeFromFavorites('${bookId}')" title="นำออกจากรายการโปรด">
-                    <i class="fi fi-sr-trash" style="color: #ef4444;"></i>
+                  <button type="button"
+                          class="book-item-fav-btn favorited"
+                          data-remove-favorite="${escapeFavoriteHTML(bookId)}"
+                          title="นำออกจากรายการโปรด">
+                    <i class="fi fi-sr-trash" style="color:#ef4444;"></i>
                   </button>
                 </div>
               </div>
-            </div>
-          `;
+            </div>`;
         }).join('');
-      } catch (err) {
-        console.error(err);
-        grid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: #ef4444; padding: 40px;">เกิดข้อผิดพลาดในการโหลดข้อมูล</div>`;
+
+        grid.querySelectorAll('[data-remove-favorite]').forEach(button => {
+          button.onclick = () =>
+            removeFromFavorites(button.dataset.removeFavorite);
+        });
+
+        if (!favBooks.length) {
+          grid.innerHTML = `
+            <div class="favorite-message">
+              หนังสือในรายการโปรดไม่พร้อมแสดงผลในขณะนี้
+            </div>`;
+        }
+
+      } catch (error) {
+        if (version !== favoriteRenderVersion) return;
+        console.error('Load favorites:', error);
+        setFavoriteCount(0);
+        grid.innerHTML = `
+          <div class="favorite-message">
+            <p style="color:#ef4444;">ไม่สามารถซิงก์รายการโปรดได้</p>
+            <button class="btn-yellow" onclick="location.reload()">
+              ลองใหม่
+            </button>
+          </div>`;
       }
     }
 
-    function removeFromFavorites(bookId) {
-      AppState.toggleFavorite(bookId);
-      showToast('นำออกจากรายการโปรดแล้ว', 'info');
-      loadFavoritesPage();
+    async function removeFromFavorites(bookId) {
+      if (favoriteActionBusy) return;
+      favoriteActionBusy = true;
+      setFavoriteCount(AppState.getFavorites().length);
+
+      try {
+        await AppState.removeFavorite(bookId);
+        showToast('นำออกจากรายการโปรดแล้ว', 'info');
+        await loadFavoritesPage();
+      } catch (error) {
+        console.error('Remove favorite:', error);
+        showToast('ไม่สามารถลบรายการโปรดได้', 'error');
+      } finally {
+        favoriteActionBusy = false;
+        setFavoriteCount(AppState.getFavorites().length);
+      }
     }
 
-    function clearAllFavorites() {
-      if (confirm('คุณต้องการล้างรายการโปรดทั้งหมดใช่หรือไม่?')) {
-        localStorage.removeItem(AppState.getScopedKey(AppState.FAVORITES_STORAGE_KEY));
+    async function clearAllFavorites() {
+      if (favoriteActionBusy) return;
+      if (!confirm('คุณต้องการล้างรายการโปรดทั้งหมดในทุกอุปกรณ์ใช่หรือไม่?')) return;
+
+      favoriteActionBusy = true;
+      setFavoriteCount(AppState.getFavorites().length);
+
+      try {
+        await AppState.clearFavorites();
         showToast('ล้างรายการโปรดทั้งหมดเรียบร้อยแล้ว', 'success');
-        loadFavoritesPage();
+        await loadFavoritesPage();
+      } catch (error) {
+        console.error('Clear favorites:', error);
+        showToast('ล้างรายการโปรดไม่สำเร็จหรือไม่ครบทั้งหมด', 'error');
+      } finally {
+        favoriteActionBusy = false;
+        setFavoriteCount(AppState.getFavorites().length);
       }
     }
   </script>

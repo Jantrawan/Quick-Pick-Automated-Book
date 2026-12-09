@@ -317,77 +317,11 @@ function saveProfileChanges(e) {
 }
 
 function openFavoritesModal() {
-  const root = document.getElementById('commonModalRoot');
-  const favs = AppState.getFavorites();
-
-  root.innerHTML = `
-    <div class="modal-backdrop show">
-      <div class="modal-card" style="max-width: 650px;">
-        <button class="modal-close-btn" onclick="closeCommonModal()"><i class="fi fi-rr-cross"></i></button>
-        <h2 style="margin-bottom: 16px;"><i class="fi fi-rr-heart" style="color: #e11d48;"></i> รายการโปรดของคุณ (${favs.length})</h2>
-        <div id="favoritesListModal" style="max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
-          <p style="text-align: center; color: var(--color-text-sub); padding: 30px;">กำลังโหลด...</p>
-        </div>
-      </div>
-    </div>
-  `;
-
-  BookAPI.getAllBooks().then(books => {
-    const listEl = document.getElementById('favoritesListModal');
-    if (!listEl) return;
-
-    const favBooks = books.filter(b => favs.includes(b.book_id || b.id));
-    if (favBooks.length === 0) {
-      listEl.innerHTML = `<p style="text-align: center; color: var(--color-text-sub); padding: 40px 0;">ยังไม่มีหนังสือในรายการโปรด</p>`;
-      return;
-    }
-
-    listEl.innerHTML = favBooks.map(b => `
-      <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); gap: 12px; background: var(--color-bg-card);">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <img src="${resolveBookCoverUrl(b.cover_url)}" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';" style="width: 48px; height: 64px; object-fit: cover; border-radius: 6px;">
-          <div>
-            <div style="font-weight: 600; font-size: 0.95rem;">${b.title}</div>
-            <div style="font-size: 0.82rem; color: var(--color-text-sub);">${b.author}</div>
-          </div>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <a href="reader.html?id=${b.book_id || b.id}" class="btn-yellow" style="padding: 6px 14px; font-size: 0.82rem;">อ่านเรื่องนี้</a>
-        </div>
-      </div>
-    `).join('');
-  });
+  window.location.href = 'favorites.html';
 }
 
 function openHistoryModal() {
-  const root = document.getElementById('commonModalRoot');
-  const history = AppState.getHistory();
-
-  root.innerHTML = `
-    <div class="modal-backdrop show">
-      <div class="modal-card" style="max-width: 650px;">
-        <button class="modal-close-btn" onclick="closeCommonModal()"><i class="fi fi-rr-cross"></i></button>
-        <h2 style="margin-bottom: 6px;"><i class="fi fi-rr-time-past" style="color: var(--color-purple);"></i> ประวัติการอ่าน</h2>
-        <p style="color: var(--color-text-sub); font-size: 0.88rem; margin-bottom: 18px;">หนังสือที่คุณเคยเข้าอ่านหรือสุ่มผ่านไป</p>
-        <div style="max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;">
-          ${history.length === 0 ? '<p style="text-align: center; color: var(--color-text-sub); padding: 40px 0;">ยังไม่มีประวัติการอ่าน</p>' :
-            history.map(item => `
-              <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); gap: 12px; background: var(--color-bg-card);">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                  <img src="${resolveBookCoverUrl(item.cover_url)}" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src='assets/logo.png';" style="width: 44px; height: 60px; object-fit: cover; border-radius: 6px;">
-                  <div>
-                    <div style="font-weight: 600; font-size: 0.95rem;">${item.title}</div>
-                    <div style="font-size: 0.82rem; color: var(--color-text-sub);">${item.author} &bull; <span style="color: var(--color-purple);">${item.status === 'skipped' ? 'สุ่มผ่าน' : 'เข้าอ่าน'}</span></div>
-                  </div>
-                </div>
-                <a href="reader.html?id=${item.book_id}" class="btn-yellow" style="padding: 6px 14px; font-size: 0.82rem;">อ่านอีกครั้ง</a>
-              </div>
-            `).join('')
-          }
-        </div>
-      </div>
-    </div>
-  `;
+  window.location.href = 'history.html';
 }
 
 function closeCommonModal() {
