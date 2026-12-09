@@ -615,8 +615,8 @@ const AppState = {
     const profile = snapshot.data();
 
     if (
-      profile.role === 'admin'
-      || profile.isBlocked === true
+      profile.isBlocked === true
+      || !['member', 'admin'].includes(profile.role)
     ) {
       return null;
     }
@@ -628,7 +628,7 @@ const AppState = {
     return {
       db: firebaseDb,
       uid: member.uid,
-      type: 'member',
+      type: profile.role === 'admin' ? 'admin' : 'member',
       profile
     };
   }
@@ -688,37 +688,37 @@ const AppState = {
   },
 
   _visitBusy: false,
+  _lastGuestTrackingUid: null,
+
   touchSession() {
-    const key = 'quickpick_session_activity_v2';
-    const last = Number(localStorage.getItem(key) || 0);
-    if (!last || Date.now() - last >= 1800000) {
-      if (this.isHomePage()) this.recordVisit();
-    }
+    if (!this.isHomePage() || this._visitBusy) return;
+    const user = firebaseAuth.currentUser;
+    const uid = user && !user.isAnonymous ? user.uid : this._lastGuestTrackingUid;
+    const last = uid ? Number(localStorage.getItem(`quickpick_session_activity_v2_${uid}`) || 0) : 0;
+    if (!last || Date.now() - last >= 1800000) this.recordVisit();
   },
 
   async recordVisit() {
     if (!this.isHomePage() || this._visitBusy) return;
-    const key = 'quickpick_session_activity_v2';
-    const last = Number(localStorage.getItem(key) || 0);
-    if (last && Date.now() - last < 1800000) return;
-
     this._visitBusy = true;
     try {
       const identity = await this.trackingIdentity();
       if (!identity) return;
+      if (identity.type === 'guest') this._lastGuestTrackingUid = identity.uid;
+      const key = `quickpick_session_activity_v2_${identity.uid}`;
+      const last = Number(localStorage.getItem(key) || 0);
+      if (last && Date.now() - last < 1800000) return;
       const params = new URLSearchParams(location.search);
       const qr = params.get('source') === 'qr' || params.has('qr') || params.has('loc');
       const p = identity.profile;
       const written = await this.writeTracking('visit_logs', identity, {
         accountType: identity.type,
-        uid: identity.type === 'member' ? identity.uid : null,
-        username: p.username || 'guest',
-        displayName: p.name || p.username || 'ผู้เยี่ยมชมทั่วไป (Guest)',
+        uid: identity.type === 'guest' ? null : identity.uid,
+        username: identity.type === 'guest' ? 'guest' : (p.username ?? 'guest'),
+        displayName: identity.type === 'guest' ? 'ผู้เยี่ยมชมทั่วไป (Guest)' : (p.name ?? p.username ?? 'สมาชิก'),
         source: qr ? 'QR Code' : 'เปิดหน้าหลัก (index.html)'
       });
-      if (written) {
-        localStorage.setItem(key, String(Date.now()));
-      }
+      if (written) localStorage.setItem(key, String(Date.now()));
     } catch (err) {
       console.error('Visit tracking:', err);
     } finally {
@@ -729,11 +729,11 @@ const AppState = {
   async recordOpacClick(bookTitle = '') {
     try {
       const identity = await this.trackingIdentity();
-      if (!identity) return;
+      if (!identity || identity.type === 'admin') return;
       await this.writeTracking('opac_clicks', identity, {
         bookTitle: String(bookTitle || 'นวนิยาย').slice(0, 500),
         uid: identity.type === 'member' ? identity.uid : null,
-        displayName: identity.profile.name || identity.profile.username || 'ผู้เยี่ยมชมทั่วไป (Guest)'
+        displayName: identity.type === 'guest' ? 'ผู้เยี่ยมชมทั่วไป (Guest)' : (identity.profile.name ?? identity.profile.username ?? 'สมาชิก')
       });
     } catch (err) { console.error('OPAC tracking:', err); }
   },
@@ -769,9 +769,9 @@ const AppState = {
     ]);
 
     // นับเฉพาะยอดเข้าชมของผู้ใช้ทั่วไปและสมาชิก (ไม่รวมแอดมิน)
-    const visits = visitsSnap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(v => v.accountType !== 'admin');
+    const allVisits = visitsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const visits = allVisits.filter(v => v.accountType !== 'admin');
+    const adminVisits = allVisits.filter(v => v.accountType === 'admin');
 
     const opacClicks = opacSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
@@ -785,6 +785,7 @@ const AppState = {
 
     return {
       visits,
+      adminVisits,
       opacClicks,
       feedbacks,
       visitCount: visits.length,
