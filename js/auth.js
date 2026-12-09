@@ -153,19 +153,13 @@ async function ensureUsernameIndex(fbUser, profile) {
 // ========================================
 
 async function syncUser(fbUser) {
+  const ref = firebaseDb.collection('users').doc(fbUser.uid);
+  let snapshot = await ref.get({ source: 'server' });
 
-  const ref = firebaseDb
-    .collection('users')
-    .doc(fbUser.uid);
-
-  let snapshot = await ref.get();
-
-  // สร้างโปรไฟล์กรณีเป็นสมาชิกใหม่
+  // สร้างโปรไฟล์สำหรับสมาชิกใหม่
   if (!snapshot.exists) {
-
     await createGoogleUserProfile(fbUser);
-
-    snapshot = await ref.get();
+    snapshot = await ref.get({ source: 'server' });
   }
 
   if (!snapshot.exists) {
@@ -174,14 +168,17 @@ async function syncUser(fbUser) {
 
   const profile = snapshot.data();
 
-  // สร้าง Username Index ให้สมาชิกเดิม
-  // โดยไม่ทำให้ Email Login ล้มเหลว
+  // ตรวจสอบสถานะบัญชีที่ถูกระงับ
+  if (profile.isBlocked === true) {
+    AppState.logout();
+    await firebaseAuth.signOut();
+    throw createAuthError('app/account-blocked');
+  }
+
+  // สร้าง Username Index สำหรับสมาชิกเดิม
   try {
-
     await ensureUsernameIndex(fbUser, profile);
-
   } catch (err) {
-
     console.warn('Username synchronization:', err);
   }
 
@@ -197,18 +194,32 @@ async function syncUser(fbUser) {
       || null,
     role: profile.role === 'admin'
       ? 'admin'
-      : 'member'
+      : 'member',
+    isMainAdmin: profile.role === 'admin'
+      && profile.isMainAdmin === true,
+    isBlocked: false
   };
 
-  // อัปเดตเฉพาะข้อมูลที่ Rules อนุญาต
   await ref.update({
     name: user.name,
     photoURL: user.avatar,
     lastLogin: serverTimestamp()
   });
 
-  AppState.setUser(user);
+  // ตรวจสอบอีกครั้งก่อนบันทึกสถานะเข้าสู่ระบบ
+  const latest = await ref.get({ source: 'server' });
 
+  if (!latest.exists || latest.data().isBlocked === true) {
+    AppState.logout();
+    await firebaseAuth.signOut();
+    throw createAuthError('app/account-blocked');
+  }
+
+  if (firebaseAuth.currentUser?.uid !== fbUser.uid) {
+    throw createAuthError('app/session-ended');
+  }
+
+  AppState.setUser(user);
   return user;
 }
 
@@ -217,47 +228,42 @@ async function syncUser(fbUser) {
 // ========================================
 
 document.addEventListener('DOMContentLoaded', () => {
-
-  if (!firebaseAuth || !firebaseDb) {
-    return;
-  }
+  if (!firebaseAuth || !firebaseDb) return;
 
   firebaseAuth.onAuthStateChanged(async user => {
+    if (authBusy) return;
 
-    if (authBusy) {
-      return;
-    }
-
-    // ข้ามกรณีไม่ได้ล็อกอิน หรือเป็นบัญชี Guest (Anonymous)
     if (!user || user.isAnonymous) {
-
       AppState.setUser(null);
-
       return;
     }
 
     authBusy = true;
 
     try {
-
-      routeUser(await syncUser(user));
-
+      const profile = await syncUser(user);
+      routeUser(profile);
     } catch (err) {
-
       console.error('Profile synchronization:', err);
 
-      await firebaseAuth.signOut().catch(console.error);
+      AppState.logout();
 
-      AppState.setUser(null);
+      if (firebaseAuth.currentUser) {
+        await firebaseAuth.signOut().catch(console.error);
+      }
 
-      showToast(
-        'โหลดโปรไฟล์ไม่สำเร็จ: '
-        + (err.code || 'UNKNOWN'),
-        'error'
-      );
-
+      if (err.code === 'app/account-blocked') {
+        showToast(
+          'บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
+          'error'
+        );
+      } else {
+        showToast(
+          'โหลดโปรไฟล์ไม่สำเร็จ: ' + (err.code || 'UNKNOWN'),
+          'error'
+        );
+      }
     } finally {
-
       authBusy = false;
     }
   });
@@ -581,40 +587,40 @@ async function handleForgotPasswordSubmit(e) {
 // 16. Authentication Error Handling
 // ========================================
 
-async function runAuth(action) {
+// ========================================
+// 16. Authentication Error Handling
+// ========================================
 
-  if (authBusy) {
-    return;
-  }
+async function runAuth(action) {
+  if (authBusy) return;
 
   if (!firebaseAuth || !firebaseDb) {
-
     showToast('Firebase ยังไม่พร้อม', 'error');
-
     return;
   }
 
   authBusy = true;
 
   try {
-
     await action();
-
   } catch (err) {
-
     console.error('Firebase authentication:', err);
 
-    if (firebaseAuth.currentUser) {
+    AppState.logout();
 
+    if (firebaseAuth.currentUser) {
       await firebaseAuth.signOut().catch(console.error);
     }
 
-    AppState.setUser(null);
-
     const messages = {
+      'app/account-blocked':
+        'บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
+
+      'app/session-ended':
+        'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบใหม่',
 
       'permission-denied':
-        'ไม่สามารถดำเนินการได้ กรุณาตรวจสอบข้อมูลหรือลองชื่อผู้ใช้อื่น',
+        'ไม่สามารถดำเนินการได้ กรุณาตรวจสอบข้อมูลหรือลองใหม่',
 
       'auth/unauthorized-domain':
         'กรุณาเพิ่มโดเมนใน Firebase Authorized domains',
@@ -647,10 +653,10 @@ async function runAuth(action) {
         'รหัสผ่านไม่ปลอดภัยเพียงพอ',
 
       'auth/user-disabled':
-        'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+        'ไม่สามารถเข้าสู่ระบบบัญชีนี้ได้',
 
       'auth/too-many-requests':
-        'ลองเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่',
+        'ลองเข้าสู่ระบบบ่อยเกินไป กรุณาลองใหม่ภายหลัง',
 
       'auth/network-request-failed':
         'ไม่สามารถเชื่อมต่อเครือข่ายได้',
@@ -679,13 +685,10 @@ async function runAuth(action) {
 
     showToast(
       messages[err.code]
-      || 'เข้าสู่ระบบไม่สำเร็จ: '
-      + (err.code || 'UNKNOWN'),
+      || 'เข้าสู่ระบบไม่สำเร็จ: ' + (err.code || 'UNKNOWN'),
       'error'
     );
-
   } finally {
-
     authBusy = false;
   }
 }

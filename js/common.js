@@ -405,3 +405,221 @@ async function handleLogout() {
     showToast('ออกจากระบบไม่สำเร็จ', 'error');
   }
 }
+
+// ========================================
+// Real-time Account Permission Guard
+// ========================================
+
+let accountProfileUnsubscribe = null;
+let accountGuardBusy = false;
+let accountGuardVersion = 0;
+let accountGuardStarted = false;
+
+// ยกเลิกการติดตามบัญชีเดิม
+function stopAccountProfileListener() {
+  if (accountProfileUnsubscribe) {
+    accountProfileUnsubscribe();
+    accountProfileUnsubscribe = null;
+  }
+}
+
+// ระงับเซสชันของบัญชี
+async function forceBlockedLogout(uid) {
+  if (accountGuardBusy) return;
+  if (firebaseAuth.currentUser?.uid !== uid) return;
+
+  accountGuardBusy = true;
+
+  stopAccountProfileListener();
+  AppState.logout();
+
+  sessionStorage.setItem(
+    'quickpick_account_blocked',
+    'true'
+  );
+
+  try {
+    await firebaseAuth.signOut();
+  } catch (err) {
+    console.error('Blocked account sign out:', err);
+  }
+
+  const page = window.location.pathname
+    .split('/')
+    .pop()
+    .toLowerCase();
+
+  if (page === 'login.html' || page === 'admin-login.html') {
+    window.location.reload();
+  } else {
+    window.location.replace('index.html');
+  }
+}
+
+// เริ่มตรวจสอบสถานะบัญชี
+function initAccountPermissionGuard() {
+  if (accountGuardStarted) return;
+
+  if (
+    typeof firebaseAuth === 'undefined'
+    || !firebaseAuth
+    || typeof firebaseDb === 'undefined'
+    || !firebaseDb
+    || typeof AppState === 'undefined'
+  ) return;
+
+  accountGuardStarted = true;
+
+  firebaseAuth.onAuthStateChanged(user => {
+    const version = ++accountGuardVersion;
+
+    stopAccountProfileListener();
+
+    if (!user || user.isAnonymous) {
+      AppState.logout();
+      if (typeof renderNavbar === 'function') {
+        renderNavbar();
+      }
+      return;
+    }
+
+    const uid = user.uid;
+
+    accountProfileUnsubscribe = firebaseDb
+      .collection('users')
+      .doc(uid)
+      .onSnapshot(
+        { includeMetadataChanges: true },
+        async snapshot => {
+          if (version !== accountGuardVersion) return;
+          if (firebaseAuth.currentUser?.uid !== uid) return;
+
+          // ไม่ใช้ Cache เพื่อตัดสินสถานะบัญชี
+          if (snapshot.metadata.fromCache) return;
+
+          const page = window.location.pathname
+            .split('/')
+            .pop()
+            .toLowerCase();
+
+          const authPage = [
+            'login.html',
+            'admin-login.html'
+          ].includes(page);
+
+          // ยังไม่สร้างโปรไฟล์ระหว่างสมัครสมาชิก
+          if (!snapshot.exists && authPage) return;
+
+          if (!snapshot.exists) {
+            AppState.logout();
+            await firebaseAuth.signOut().catch(console.error);
+            window.location.replace('index.html');
+            return;
+          }
+
+          const profile = snapshot.data();
+
+          // ตรวจสอบสถานะบล็อกแบบ Real-time
+          if (profile.isBlocked === true) {
+            await forceBlockedLogout(uid);
+            return;
+          }
+
+          // ให้ระบบ Login เดิมจัดการหน้าเข้าสู่ระบบ
+          if (authPage) return;
+
+          const previousUser = AppState.getUser();
+
+          const role = profile.role === 'admin'
+            ? 'admin'
+            : 'member';
+
+          const updatedUser = {
+            uid,
+            username: profile.username || '',
+            name: profile.name
+              || user.displayName
+              || profile.username
+              || 'สมาชิก',
+            email: user.email,
+            avatar: profile.photoURL
+              || user.photoURL
+              || null,
+            role,
+            isMainAdmin: role === 'admin'
+              && profile.isMainAdmin === true,
+            isBlocked: false
+          };
+
+          AppState.setUser(updatedUser);
+
+          // ปรับเมนูเมื่อสถานะหรือสิทธิ์เปลี่ยน
+          if (
+            JSON.stringify(previousUser)
+            !== JSON.stringify(updatedUser)
+          ) {
+            if (typeof renderNavbar === 'function') {
+              renderNavbar();
+            }
+          }
+
+          // ป้องกันสมาชิกทั่วไปเข้าหน้าแอดมิน
+          if (
+            page.startsWith('admin')
+            && page !== 'admin-login.html'
+            && role !== 'admin'
+          ) {
+            window.location.replace('index.html');
+            return;
+          }
+
+          // จำกัดหน้าจัดการสิทธิ์เฉพาะแอดมินหลัก
+          if (
+            page === 'admin-users.html'
+            && !updatedUser.isMainAdmin
+          ) {
+            window.location.replace(
+              role === 'admin' ? 'admin.html' : 'index.html'
+            );
+          }
+        },
+        error => {
+          console.error('Account permission listener:', error);
+
+          // หากไม่สามารถตรวจสอบสิทธิ์เพราะ Rules ปฏิเสธ
+          if (
+            error.code === 'permission-denied'
+            && version === accountGuardVersion
+            && firebaseAuth.currentUser?.uid === uid
+          ) {
+            AppState.logout();
+
+            firebaseAuth.signOut()
+              .catch(console.error)
+              .finally(() => {
+                window.location.replace('index.html');
+              });
+          }
+        }
+      );
+  });
+}
+
+// เริ่มทำงานเมื่อเปิดหน้าเว็บไซต์
+document.addEventListener('DOMContentLoaded', () => {
+  initAccountPermissionGuard();
+
+  if (
+    sessionStorage.getItem('quickpick_account_blocked')
+    === 'true'
+  ) {
+    sessionStorage.removeItem('quickpick_account_blocked');
+
+    if (typeof showToast === 'function') {
+      showToast(
+        'บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
+        'error'
+      );
+    }
+  }
+});

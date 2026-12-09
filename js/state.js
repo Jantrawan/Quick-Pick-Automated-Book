@@ -34,17 +34,34 @@ const AppState = {
 
   getUser() {
     try {
-      const u = localStorage.getItem(this.USER_STORAGE_KEY);
-      return u ? JSON.parse(u) : null;
+      const raw = localStorage.getItem(this.USER_STORAGE_KEY);
+      if (!raw) return null;
+
+      const user = JSON.parse(raw);
+
+      if (user.isBlocked === true) {
+        this.logout();
+        return null;
+      }
+
+      return user;
     } catch {
       return null;
     }
   },
 
   setUser(userData) {
-    if (!userData) { this.logout(); return; }
-    const { password, ...safeUser } = userData;
-    localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(safeUser));
+  if (!userData || userData.isBlocked === true) {
+    this.logout();
+    return;
+  }
+
+  const { password, ...safeUser } = userData;
+
+    localStorage.setItem(
+      this.USER_STORAGE_KEY,
+      JSON.stringify(safeUser)
+    );
   },
 
   logout() {
@@ -168,28 +185,83 @@ const AppState = {
   },
 
   async trackingIdentity() {
-    const member = await new Promise((resolve, reject) => {
-      const unsub = firebaseAuth.onAuthStateChanged(u => { unsub(); resolve(u); }, reject);
+  const member = await new Promise((resolve, reject) => {
+    const unsubscribe = firebaseAuth.onAuthStateChanged(
+      user => {
+        unsubscribe();
+        resolve(user);
+      },
+      reject
+    );
+  });
+
+  if (member && !member.isAnonymous) {
+    const snapshot = await firebaseDb
+      .collection('users')
+      .doc(member.uid)
+      .get({ source: 'server' });
+
+    if (!snapshot.exists) return null;
+
+    const profile = snapshot.data();
+
+    if (
+      profile.role === 'admin'
+      || profile.isBlocked === true
+    ) {
+      return null;
+    }
+
+    if (firebaseAuth.currentUser?.uid !== member.uid) {
+      return null;
+    }
+
+    return {
+      db: firebaseDb,
+      uid: member.uid,
+      type: 'member',
+      profile
+    };
+  }
+
+  if (!this._guestPromise) {
+    this._guestPromise = (async () => {
+      const app = firebase.apps.find(
+        app => app.name === 'quickpickTracking'
+      ) || firebase.initializeApp(
+        firebaseConfig,
+        'quickpickTracking'
+      );
+
+      const auth = app.auth();
+
+      const current = await new Promise((resolve, reject) => {
+        const unsubscribe = auth.onAuthStateChanged(
+          user => {
+            unsubscribe();
+            resolve(user);
+          },
+          reject
+        );
+      });
+
+      const user = current
+        || (await auth.signInAnonymously()).user;
+
+      return {
+        db: app.firestore(),
+        uid: user.uid,
+        type: 'guest',
+        profile: {}
+      };
+    })().catch(err => {
+      this._guestPromise = null;
+      throw err;
     });
-    if (member) {
-      const snap = await firebaseDb.collection('users').doc(member.uid).get();
-      if (snap.exists && snap.data().role === 'admin') return null;
-      if (!snap.exists) return null;
-      return { db: firebaseDb, uid: member.uid, type: 'member', profile: snap.data() };
-    }
-    if (!this._guestPromise) {
-      this._guestPromise = (async () => {
-        const app = firebase.apps.find(a => a.name === 'quickpickTracking') || firebase.initializeApp(firebaseConfig, 'quickpickTracking');
-        const auth = app.auth();
-        const current = await new Promise((resolve, reject) => {
-          const unsub = auth.onAuthStateChanged(u => { unsub(); resolve(u); }, reject);
-        });
-        const user = current || (await auth.signInAnonymously()).user;
-        return { db: app.firestore(), uid: user.uid, type: 'guest', profile: {} };
-      })().catch(err => { this._guestPromise = null; throw err; });
-    }
-    return this._guestPromise;
-  },
+  }
+
+  return this._guestPromise;
+},
 
   async writeTracking(kind, identity, data) {
     const { db, uid } = identity;
@@ -315,6 +387,15 @@ const AppState = {
 
   // Firebase Authentication
   async requireFirebaseUser() {
+    if (
+      typeof firebaseAuth === 'undefined'
+      || !firebaseAuth
+      || typeof firebaseDb === 'undefined'
+      || !firebaseDb
+    ) {
+      throw new Error('FIREBASE_UNAVAILABLE');
+    }
+
     const user = await new Promise((resolve, reject) => {
       const unsubscribe = firebaseAuth.onAuthStateChanged(
         current => {
@@ -324,7 +405,37 @@ const AppState = {
         reject
       );
     });
-    if (!user) throw new Error('AUTH_REQUIRED');
+
+    if (!user || user.isAnonymous) {
+      throw new Error('AUTH_REQUIRED');
+    }
+
+    const snapshot = await firebaseDb
+      .collection('users')
+      .doc(user.uid)
+      .get({ source: 'server' });
+
+    if (!snapshot.exists) {
+      this.logout();
+      throw new Error('PROFILE_NOT_FOUND');
+    }
+
+    if (snapshot.data().isBlocked === true) {
+      this.logout();
+
+      if (typeof forceBlockedLogout === 'function') {
+        await forceBlockedLogout(user.uid);
+      } else {
+        await firebaseAuth.signOut();
+      }
+
+      throw new Error('ACCOUNT_BLOCKED');
+    }
+
+    if (firebaseAuth.currentUser?.uid !== user.uid) {
+      throw new Error('AUTH_REQUIRED');
+    }
+
     return user;
   },
 

@@ -1,11 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>เข้าสู่ระบบผู้ดูแลระบบ (Admin) | Quick-Pick Automated Book</title>
-  
-  <!-- CSS Separation -->
   <link rel="stylesheet" href="css/common.css">
   <style>
     .admin-auth-wrapper {
@@ -13,7 +12,6 @@
       margin: 48px auto 80px;
       padding: 0 20px;
     }
-
     .admin-auth-card {
       background: var(--color-bg-card);
       border-radius: var(--radius-lg);
@@ -23,7 +21,6 @@
       text-align: center;
       position: relative;
     }
-
     .admin-icon-badge {
       width: 72px;
       height: 72px;
@@ -37,10 +34,13 @@
       margin: 0 auto 16px;
       box-shadow: 0 4px 12px rgba(217, 131, 242, 0.2);
     }
-
     [data-theme="dark"] .admin-icon-badge {
       background: rgba(217, 131, 242, 0.2);
       color: #e5a5fa;
+    }
+    #adminLoginButton:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
     }
   </style>
 </head>
@@ -54,28 +54,58 @@
       <div class="admin-icon-badge">
         <i class="fi fi-rr-shield-check"></i>
       </div>
-      <h2 style="font-size: 1.55rem; margin-bottom: 6px;">ระบบจัดการผู้ดูแลระบบ</h2>
+      <h2 style="font-size: 1.55rem; margin-bottom: 6px;">
+        ระบบจัดการผู้ดูแลระบบ
+      </h2>
       <p style="color: var(--color-text-sub); font-size: 0.92rem; margin-bottom: 28px;">
         กรุณากรอกข้อมูลประจำตัวผู้ดูแลระบบเพื่อเข้าถึงการจัดการคลังหนังสือ
       </p>
 
       <form onsubmit="handleDedicatedAdminAuth(event)">
         <div class="form-group" style="margin-bottom: 18px;">
-          <label class="form-label" for="adminUsernameInput"><i class="fi fi-rr-user-gear"></i> ชื่อบัญชี หรือ อีเมลแอดมิน</label>
-          <input type="text" id="adminUsernameInput" class="form-input" placeholder="กรอกชื่อผู้ใช้ หรือ อีเมลแอดมิน" autocomplete="username" required autofocus>
+          <label class="form-label" for="adminUsernameInput">
+            <i class="fi fi-rr-user-gear"></i>
+            ชื่อบัญชี หรือ อีเมลแอดมิน
+          </label>
+          <input
+            type="text"
+            id="adminUsernameInput"
+            class="form-input"
+            placeholder="กรอกชื่อผู้ใช้ หรือ อีเมลแอดมิน"
+            autocomplete="username"
+            required
+            autofocus
+          >
         </div>
         <div class="form-group" style="margin-bottom: 24px;">
-          <label class="form-label" for="adminPasswordInput"><i class="fi fi-rr-lock"></i> รหัสผ่านแอดมิน</label>
-          <input type="password" id="adminPasswordInput" class="form-input" placeholder="กรอกรหัสผ่านแอดมิน" required>
+          <label class="form-label" for="adminPasswordInput">
+            <i class="fi fi-rr-lock"></i>
+            รหัสผ่านแอดมิน
+          </label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            class="form-input"
+            placeholder="กรอกรหัสผ่านแอดมิน"
+            autocomplete="current-password"
+            required
+          >
         </div>
-        <button type="submit" class="btn-yellow" style="width: 100%;">
-          <i class="fi fi-rr-sign-in-alt"></i> เข้าสู่ระบบแอดมิน
+        <button
+          type="submit"
+          id="adminLoginButton"
+          class="btn-yellow"
+          style="width: 100%;"
+        >
+          <i class="fi fi-rr-sign-in-alt"></i>
+          เข้าสู่ระบบแอดมิน
         </button>
       </form>
 
       <div style="margin-top: 20px; display: flex; justify-content: center; gap: 16px; font-size: 0.88rem;">
         <a href="login.html" style="color: var(--color-text-sub); display: inline-flex; align-items: center; gap: 4px;">
-          <i class="fi fi-rr-arrow-left"></i> กลับสู่หน้าเข้าสู่ระบบสมาชิก
+          <i class="fi fi-rr-arrow-left"></i>
+          กลับสู่หน้าเข้าสู่ระบบสมาชิก
         </a>
       </div>
     </main>
@@ -94,65 +124,177 @@
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
+
   <script>
-    // FIX: use real Firebase account (supports Email or Username) and verify role before redirect.
+    let adminAuthBusy = false;
+
     async function handleDedicatedAdminAuth(e) {
       e.preventDefault();
 
+      if (adminAuthBusy) return;
+
       if (!firebaseAuth || !firebaseDb) {
-        showToast('ไม่สามารถเชื่อมต่อ Firebase ได้ กรุณาลองใหม่', 'error');
+        showToast(
+          'ไม่สามารถเชื่อมต่อ Firebase ได้ กรุณาลองใหม่',
+          'error'
+        );
         return;
       }
 
-      const input = document.getElementById('adminUsernameInput').value.trim().toLowerCase();
-      const pass = document.getElementById('adminPasswordInput').value;
+      const input = document
+        .getElementById('adminUsernameInput')
+        .value.trim().toLowerCase();
+
+      const pass = document
+        .getElementById('adminPasswordInput').value;
+
+      const button = document
+        .getElementById('adminLoginButton');
+
+      const originalButton = button.innerHTML;
 
       if (!input || !pass) {
         showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
         return;
       }
 
+      adminAuthBusy = true;
+      button.disabled = true;
+      button.textContent = 'กำลังตรวจสอบสิทธิ์...';
+
       try {
         let email = input;
 
-        // ถ้าไม่ได้กรอกเป็นอีเมล ให้ไปค้นหาอีเมลจาก collection usernames
+        // รองรับการเข้าสู่ระบบด้วย Username
         if (!input.includes('@')) {
-          const usernameSnap = await firebaseDb.collection('usernames').doc(input).get();
-          if (!usernameSnap.exists || !usernameSnap.data().email) {
-            showToast('ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์', 'error');
-            return;
+          const usernameSnap = await firebaseDb
+            .collection('usernames')
+            .doc(input)
+            .get({ source: 'server' });
+
+          if (
+            !usernameSnap.exists
+            || !usernameSnap.data().email
+          ) {
+            throw new Error('INVALID_CREDENTIAL');
           }
+
           email = usernameSnap.data().email;
         }
 
-        const result = await firebaseAuth.signInWithEmailAndPassword(email, pass);
-        const snap = await firebaseDb.collection('users').doc(result.user.uid).get();
+        const result = await firebaseAuth
+          .signInWithEmailAndPassword(email, pass);
 
-        if (!snap.exists || snap.data().role !== 'admin') {
-          await firebaseAuth.signOut();
-          AppState.setUser(null);
-          showToast('ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์', 'error');
-          return;
+        const ref = firebaseDb
+          .collection('users')
+          .doc(result.user.uid);
+
+        const snapshot = await ref.get({
+          source: 'server'
+        });
+
+        if (!snapshot.exists) {
+          throw new Error('ACCESS_DENIED');
         }
 
-        const p = snap.data();
+        const profile = snapshot.data();
+
+        // ตรวจสอบสถานะบัญชี
+        if (profile.isBlocked === true) {
+          throw new Error('ACCOUNT_BLOCKED');
+        }
+
+        // ตรวจสอบสิทธิ์แอดมิน
+        if (profile.role !== 'admin') {
+          throw new Error('ACCESS_DENIED');
+        }
+
+        await ref.update({
+          lastLogin:
+            firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        // ตรวจสอบสิทธิ์ซ้ำก่อนเข้าหน้าจัดการ
+        const latest = await ref.get({
+          source: 'server'
+        });
+
+        if (!latest.exists) {
+          throw new Error('ACCESS_DENIED');
+        }
+
+        const currentProfile = latest.data();
+
+        if (currentProfile.isBlocked === true) {
+          throw new Error('ACCOUNT_BLOCKED');
+        }
+
+        if (currentProfile.role !== 'admin') {
+          throw new Error('ACCESS_DENIED');
+        }
+
+        if (
+          firebaseAuth.currentUser?.uid
+          !== result.user.uid
+        ) {
+          throw new Error('SESSION_ENDED');
+        }
+
         AppState.setUser({
           uid: result.user.uid,
-          username: p.username,
-          name: p.name,
+          username: currentProfile.username,
+          name: currentProfile.name
+            || result.user.displayName
+            || currentProfile.username,
           email: result.user.email,
-          avatar: p.photoURL,
+          avatar: currentProfile.photoURL || null,
           role: 'admin',
-          isMainAdmin: p.isMainAdmin === true
+          isMainAdmin:
+            currentProfile.isMainAdmin === true,
+          isBlocked: false
         });
+
         window.location.replace('admin.html');
+
       } catch (err) {
-        console.error(err);
-        if (firebaseAuth && firebaseAuth.currentUser) {
+        console.error('Admin authentication:', err);
+
+        AppState.logout();
+
+        if (firebaseAuth.currentUser) {
           await firebaseAuth.signOut().catch(console.error);
         }
-        AppState.setUser(null);
-        showToast('ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์', 'error');
+
+        const messages = {
+          'ACCOUNT_BLOCKED':
+            'บัญชีของคุณถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบหลัก',
+
+          'ACCESS_DENIED':
+            'ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์',
+
+          'INVALID_CREDENTIAL':
+            'ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์',
+
+          'SESSION_ENDED':
+            'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบใหม่',
+
+          'auth/network-request-failed':
+            'ไม่สามารถเชื่อมต่อเครือข่ายได้',
+
+          'auth/too-many-requests':
+            'ลองเข้าสู่ระบบบ่อยเกินไป กรุณาลองใหม่ภายหลัง'
+        };
+
+        showToast(
+          messages[err.code || err.message]
+          || 'ข้อมูลการเข้าสู่ระบบไม่ถูกต้อง หรือไม่มีสิทธิ์',
+          'error'
+        );
+
+      } finally {
+        adminAuthBusy = false;
+        button.disabled = false;
+        button.innerHTML = originalButton;
       }
     }
   </script>
