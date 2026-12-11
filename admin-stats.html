@@ -61,6 +61,15 @@
       </a>
     </nav>
 
+    <section class="chart-box" style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <label for="statsMonth">ช่วงเวลาของสถิติที่แสดง</label>
+        <input type="month" id="statsMonth" class="month-picker-input">
+        <label><input type="checkbox" id="statsAllTime"> ดูทุกเดือน (ใช้โควตาอ่านมากขึ้น)</label>
+        <span id="statsLoadStatus" role="status" aria-live="polite">กำลังตรวจสอบสิทธิ์...</span>
+      </div>
+      <small>ยอดรวม กราฟ คะแนน และประวัติทั้งหมดด้านล่างเป็นของช่วงเวลาที่เลือก ตามเวลาไทย ส่วนการสำรองและลบยังครอบคลุมทุกเดือน</small>
+    </section>
     <!-- 4 Real Metric Cards -->
     <div class="stats-cards-grid">
       <div class="stat-card">
@@ -135,7 +144,7 @@
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><span style="font-size: 0.88rem; color: var(--color-text-sub);" id="reviewsSummaryBadge">
           กำลังโหลด...
         </span>
-          <button type="button" hidden data-main-maintenance style="display:none;" class="action-btn action-btn-delete" onclick="runDataMaintenance(true, ['feedback'])"><i class="fi fi-rr-trash"></i> ลบข้อเสนอแนะ</button>
+          <button type="button" hidden data-main-maintenance style="display:none;" class="action-btn action-btn-delete" onclick="runDataMaintenance(true, ['feedback'])"><i class="fi fi-rr-trash"></i> ลบรีวิวเว็บ</button>
         </div>
       </div>
 
@@ -319,13 +328,48 @@
     let groupedAccountLogs = [];
     let groupedBookRatings = [];
     let unsubscribes = [];
+    let statsGeneration = 0;
+    let statsScope = null;
+    let statsAuthorized = false;
+    let statsServerReady = new Set();
+    let statsErrors = new Set();
+    const STATS_COLLECTIONS = ['visit_logs','opac_clicks','feedbacks','book_ratings'];
+
+    function monthQuery(name, month) {
+      let q = firebaseDb.collection(name).orderBy('createdAt', 'desc');
+      if (!month) return q;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('เดือนที่เลือกไม่ถูกต้อง');
+      const [y,m] = month.split('-').map(Number);
+      const start = new Date(Date.UTC(y,m-1,1)-7*3600000);
+      const end = new Date(Date.UTC(y,m,1)-7*3600000);
+      return q.where('createdAt','>=',firebase.firestore.Timestamp.fromDate(start))
+        .where('createdAt','<',firebase.firestore.Timestamp.fromDate(end));
+    }
+    function stopStats() {
+      statsGeneration++;
+      unsubscribes.forEach(fn=>fn());
+      unsubscribes=[];
+      statsScope=null;
+      statsServerReady.clear();
+      statsErrors.clear();
+    }
+    function changeStatsScope() {
+      const all = document.getElementById('statsAllTime').checked;
+      const input = document.getElementById('statsMonth');
+      input.disabled = all;
+      if (!all && !input.value) { showToast('กรุณาเลือกเดือน','error'); return; }
+      if (statsAuthorized) subscribeRealtimeStats();
+    }
+    window.addEventListener('pagehide', stopStats);
+    window.addEventListener('pageshow', e=>{ if(e.persisted && statsAuthorized) subscribeRealtimeStats(); });
 
     document.addEventListener('DOMContentLoaded', () => {
       const monthInput = document.getElementById('csvExportMonth');
-      if (monthInput) {
-        const now = new Date();
-        monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      }
+      const currentMonth = AppState.getMonthKey(new Date());
+      if (monthInput) monthInput.value = currentMonth;
+      document.getElementById('statsMonth').value = currentMonth;
+      document.getElementById('statsMonth').addEventListener('change', changeStatsScope);
+      document.getElementById('statsAllTime').addEventListener('change', changeStatsScope);
 
       verifyAdminAndStart();
     });
@@ -340,6 +384,9 @@
       }
 
       firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+        statsAuthorized = false;
+        stopStats();
+        wrapper.style.display = 'none';
         if (!firebaseUser) {
           AppState.logout();
           window.location.replace('admin-login.html');
@@ -378,6 +425,7 @@
           authStatus.style.display = 'none';
           wrapper.style.display = '';
 
+          statsAuthorized = true;
           subscribeRealtimeStats();
         } catch (err) {
           console.error('Admin stats auth error:', err);
@@ -401,59 +449,57 @@
     }
 
     function subscribeRealtimeStats() {
-      unsubscribes.forEach(fn => fn());
-      unsubscribes = [];
-
-      // 1. Real-time Visit Logs (หน้าหลักเท่านั้น)
-      const unsubVisits = firebaseDb.collection('visit_logs')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawVisits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          updateAllStatsUI();
-        }, (err) => {
-          console.error('visit_logs listener error:', err);
-          showToast('โหลดประวัติการเข้าชมไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+      const month = document.getElementById('statsAllTime').checked ? '' : document.getElementById('statsMonth').value;
+      if (statsScope === month && unsubscribes.length) return;
+      stopStats();
+      statsScope = month;
+      const generation = statsGeneration;
+      currentLogsPage = 1;
+      rawVisits = []; rawOpacClicks = []; rawServiceFeedbacks = []; rawBookRatings = [];
+      groupedBookRatings = [];
+      updateAllStatsUI();
+      renderRatingOverview([]); renderReviewsTable([]); renderBookRatingsTable([], []);
+      const status = document.getElementById('statsLoadStatus');
+      const badge = document.getElementById('realtimeBadge');
+      function updateStatus() {
+        const scope = month || 'ทุกเดือน';
+        const ready = statsServerReady.size === STATS_COLLECTIONS.length && !statsErrors.size;
+        status.textContent = statsErrors.size ? 'ข้อมูลไม่ครบ: '+[...statsErrors].join(', ') : ready ? 'ข้อมูลจากเซิร์ฟเวอร์: '+scope : 'กำลังโหลด/ข้อมูลอาจยังไม่ครบ: '+scope;
+        badge.textContent = ready ? 'เชื่อมต่อ Firebase Real-time' : 'ยังไม่ยืนยันข้อมูลครบจากเซิร์ฟเวอร์';
+      }
+      updateStatus();
+      STATS_COLLECTIONS.forEach(name=>{
+        const records = new Map();
+        const unsubscribe = monthQuery(name, month).onSnapshot({includeMetadataChanges:true}, snap=>{
+          if (generation !== statsGeneration) return;
+          if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) statsServerReady.add(name);
+          else statsServerReady.delete(name);
+          const changes = snap.docChanges();
+          changes.forEach(change=>{
+            if (change.type === 'removed') records.delete(change.doc.id);
+            else records.set(change.doc.id, {id:change.doc.id,...change.doc.data()});
+          });
+          if (changes.length) {
+            const rows = [...records.values()].sort((a,b)=>getDocDate(b)-getDocDate(a));
+            if (name === 'visit_logs') { rawVisits=rows; updateAllStatsUI(); }
+            if (name === 'opac_clicks') { rawOpacClicks=rows; updateMetricsCards(); }
+            if (name === 'feedbacks') {
+              rawServiceFeedbacks=rows.filter(f=>f.type!=='book');
+              updateMetricsCards(); renderRatingOverview(rawServiceFeedbacks); renderReviewsTable(rawServiceFeedbacks);
+            }
+            if (name === 'book_ratings') {
+              rawBookRatings=rows; groupedBookRatings=groupRatingsByBook(rows); renderBookRatingsTable(groupedBookRatings,rows);
+            }
+          }
+          updateStatus();
+        }, err=>{
+          if (generation !== statsGeneration) return;
+          statsErrors.add(name); statsServerReady.delete(name); updateStatus();
+          console.error(name+' listener error:',err);
+          showToast('โหลดสถิติไม่สำเร็จ: '+(err.code||'UNKNOWN'),'error');
         });
-
-      // 2. Real-time OPAC Clicks
-      const unsubOpac = firebaseDb.collection('opac_clicks')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawOpacClicks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          updateMetricsCards();
-        }, (err) => {
-          console.error('opac_clicks listener error:', err);
-        });
-
-      // 3. Real-time Service Feedbacks & Satisfaction (เฉพาะความพึงพอใจบริการ ไม่รวมรีวิวหนังสือ)
-      const unsubFeedbacks = firebaseDb.collection('feedbacks')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawServiceFeedbacks = snap.docs
-            .map(d => ({ id: d.id, ...d.data() }))
-            .filter(f => f.type !== 'book');
-
-          updateMetricsCards();
-          renderRatingOverview(rawServiceFeedbacks);
-          renderReviewsTable(rawServiceFeedbacks);
-        }, (err) => {
-          console.error('feedbacks listener error:', err);
-          showToast('โหลดข้อมูลข้อเสนอแนะไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
-        });
-
-      // 4. Real-time Book Ratings (คะแนนรีวิวหนังสือแต่ละเรื่อง แยกออกมาต่างหาก)
-      const unsubBookRatings = firebaseDb.collection('book_ratings')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawBookRatings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          groupedBookRatings = groupRatingsByBook(rawBookRatings);
-          renderBookRatingsTable(groupedBookRatings, rawBookRatings);
-        }, (err) => {
-          console.error('book_ratings listener error:', err);
-          showToast('โหลดคะแนนรีวิวหนังสือไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
-        });
-
-      unsubscribes.push(unsubVisits, unsubOpac, unsubFeedbacks, unsubBookRatings);
+        unsubscribes.push(unsubscribe);
+      });
     }
 
     function updateAllStatsUI() {
@@ -867,10 +913,27 @@
         return;
       }
 
-      const monthVisits = getUserVisits().filter(v => (v.monthKey || AppState.getMonthKey(getDocDate(v))) === selectedMonth);
-      const monthOpac = rawOpacClicks.filter(o => (o.monthKey || AppState.getMonthKey(getDocDate(o))) === selectedMonth);
-      const monthFeedbacks = rawServiceFeedbacks.filter(f => (f.monthKey || AppState.getMonthKey(getDocDate(f))) === selectedMonth);
-      const monthBookRatings = rawBookRatings.filter(r => (r.monthKey || AppState.getMonthKey(getDocDate(r))) === selectedMonth);
+      let monthVisits, monthOpac, monthFeedbacks, monthBookRatings;
+      try {
+        // Reuse confirmed live data only when the current view covers the export month.
+        if ((statsScope === selectedMonth || statsScope === '') && statsServerReady.size === 4 && !statsErrors.size) {
+          const inMonth = r => AppState.getMonthKey(getDocDate(r)) === selectedMonth;
+          monthVisits = getUserVisits().filter(inMonth);
+          monthOpac = rawOpacClicks.filter(inMonth);
+          monthFeedbacks = rawServiceFeedbacks.filter(inMonth);
+          monthBookRatings = rawBookRatings.filter(inMonth);
+        } else {
+          const snapshots = await Promise.all(STATS_COLLECTIONS.map(name=>monthQuery(name, selectedMonth).get({source:'server'})));
+          const rows = snapshots.map(snap=>snap.docs.map(d=>({id:d.id,...d.data()})));
+          monthVisits = rows[0].filter(v=>v.accountType!=='admin');
+          monthOpac = rows[1];
+          monthFeedbacks = rows[2].filter(f=>f.type!=='book');
+          monthBookRatings = rows[3];
+        }
+        await requireMainAdmin();
+      } catch(err) {
+        showToast('ส่งออกไม่สำเร็จ: '+(err.code||err.message),'error'); return;
+      }
       const monthBookSummaries = groupRatingsByBook(monthBookRatings);
       const monthAccounts = groupVisitsByAccount(monthVisits);
 

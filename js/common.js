@@ -473,9 +473,19 @@ function initAccountPermissionGuard() {
             'admin-login.html'
           ].includes(page);
 
+          // บัญชีที่เริ่มลบแล้วให้กลับมาดำเนินการต่อ แม้โปรไฟล์ถูกลบไปแล้ว
+          try {
+            const pending = await firebaseDb.collection('account_deletions').doc(uid).get({ source: 'server' });
+            if (version !== accountGuardVersion || firebaseAuth.currentUser?.uid !== uid) return;
+            if (pending.exists && pending.data().mode === 'self_v1') {
+              AppState.logout();
+              AppState.stopLibrarySync();
+              if (page !== 'profile.html' && !authPage) window.location.replace('profile.html');
+              return;
+            }
+          } catch (err) { console.error('Deletion recovery:', err); return; }
           // ยังไม่สร้างโปรไฟล์ระหว่างสมัครสมาชิก
           if (!snapshot.exists && authPage) return;
-
           if (!snapshot.exists) {
             AppState.logout();
             await firebaseAuth.signOut().catch(console.error);

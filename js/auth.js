@@ -51,6 +51,10 @@ function serverTimestamp() {
 // ========================================
 
 function routeUser(user) {
+  if (user?.deletionPending === true) {
+    window.location.replace('profile.html');
+    return;
+  }
   window.location.replace(
     user.role === 'admin'
       ? 'admin.html'
@@ -153,6 +157,11 @@ async function ensureUsernameIndex(fbUser, profile) {
 // ========================================
 
 async function syncUser(fbUser) {
+  const deletion = await firebaseDb.collection('account_deletions').doc(fbUser.uid).get({ source: 'server' });
+  if (deletion.exists && deletion.data().mode === 'self_v1') {
+    AppState.logout();
+    return { deletionPending: true };
+  }
   const ref = firebaseDb.collection('users').doc(fbUser.uid);
   let snapshot = await ref.get({ source: 'server' });
 
