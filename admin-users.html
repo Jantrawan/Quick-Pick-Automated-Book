@@ -260,7 +260,7 @@
         }
 
         try {
-          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get({source: 'server'});
           const userData = userDoc.exists ? userDoc.data() : null;
 
           if (!userData || userData.role !== 'admin') {
@@ -271,8 +271,9 @@
           }
 
           // ป้องกันแอดมินรองเข้าหน้านี้โดยตรง
+          if (userData.isBlocked === true) { location.replace('admin-login.html'); return; }
           if (userData.isMainAdmin !== true) {
-            window.location.replace('admin.html');
+            window.location.replace('admin-comments.html');
             return;
           }
 
@@ -516,19 +517,7 @@
                     <i class="fi fi-rr-user-remove"></i> ลบสิทธิ์แอดมิน
                   </button>
                 </div>
-              ` : `
-                <!-- ผู้ใช้ธรรมดา: ปุ่มลบบัญชี -->
-                <div class="manage-action-row" style="border-color: rgba(220, 38, 38, 0.35);">
-                  <div class="manage-action-desc">
-                    <strong style="color: #dc2626;">ลบบัญชีผู้ใช้</strong>
-                    <span>ลบข้อมูลบัญชีและชื่อผู้ใช้นี้ออกจากฐานข้อมูลระบบอย่างถาวร</span>
-                  </div>
-                  <button type="button" class="action-btn action-btn-delete"
-                    onclick="deleteNormalUser('${escapeHtml(user.uid)}', '${escapeHtml(user.usernameLower || user.username || '')}', '${escapeHtml(displayName).replace(/'/g, "\\'")}', this)">
-                    <i class="fi fi-rr-trash"></i> ลบบัญชี
-                  </button>
-                </div>
-              `}
+              ` : ''}
             </div>
 
             <div class="form-actions" style="margin-top: 22px;">
@@ -591,27 +580,6 @@
       } catch (err) {
         console.error('Revoke admin error:', err);
         showToast('ลบสิทธิ์ไม่สำเร็จ: ' + (err.code || err.message), 'error');
-        if (btnEl) btnEl.disabled = false;
-      }
-    }
-
-    async function deleteNormalUser(uid, usernameLower, displayName, btnEl) {
-      if (!confirm(`คำเตือน: คุณต้องการลบบัญชี "${displayName}" ออกจากระบบใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`)) return;
-
-      if (btnEl) btnEl.disabled = true;
-      try {
-        const batch = firebaseDb.batch();
-        batch.delete(firebaseDb.collection('users').doc(uid));
-        const cleanUsername = String(usernameLower || '').trim().toLowerCase();
-        if (cleanUsername) {
-          batch.delete(firebaseDb.collection('usernames').doc(cleanUsername));
-        }
-        await batch.commit();
-        showToast(`ลบบัญชี "${displayName}" ออกจากระบบเรียบร้อยแล้ว`, 'success');
-        safeCloseModal();
-      } catch (err) {
-        console.error('Delete user error:', err);
-        showToast('ลบบัญชีไม่สำเร็จ: ' + (err.code || err.message), 'error');
         if (btnEl) btnEl.disabled = false;
       }
     }

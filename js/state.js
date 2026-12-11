@@ -245,6 +245,8 @@ const AppState = {
     if (!user || user.isAnonymous) return;
 
     const uid = user.uid;
+    const pending = await firebaseDb.collection('account_deletions').doc(uid).get({ source: 'server' });
+    if (pending.exists) return;
     const verified = await this.requireFirebaseUser();
 
     if (verified.uid !== uid ||
@@ -706,8 +708,7 @@ const AppState = {
       if (!identity) return;
       if (identity.type === 'guest') this._lastGuestTrackingUid = identity.uid;
       const key = `quickpick_session_activity_v2_${identity.uid}`;
-      const last = Number(localStorage.getItem(key) || 0);
-      if (last && Date.now() - last < 1800000) return;
+      // ให้ Firestore guard ตัดสินเมื่อเปิดหน้าใหม่ เพื่อรองรับการรีเซ็ตสถิติ
       const params = new URLSearchParams(location.search);
       const qr = params.get('source') === 'qr' || params.has('qr') || params.has('loc');
       const p = identity.profile;
@@ -829,6 +830,9 @@ const AppState = {
       this.logout();
       throw new Error('PROFILE_NOT_FOUND');
     }
+
+    const pending = await firebaseDb.collection('account_deletions').doc(user.uid).get({ source: 'server' });
+    if (pending.exists) throw new Error('ACCOUNT_DELETION_PENDING');
 
     if (snapshot.data().isBlocked === true) {
       this.logout();
@@ -1049,7 +1053,7 @@ const AppState = {
     const ratings = new Map();
     snap.docs.forEach(doc => {
       const data = doc.data();
-      const uid = data.userId || data.uid;
+      const uid = data.anonymous === true ? 'anonymous:' + doc.id : (data.userId || data.uid);
       const score = Number(data.score);
       if (!uid || !Number.isInteger(score) || score < 1 || score > 5) return;
       const time = data.updatedAt?.toMillis?.()
@@ -1144,7 +1148,7 @@ AppState.getMonthlyBookRatings = async function () {
     const data = doc.data();
 
     const bookId = String(data.bookId ?? '').trim();
-    const userId = data.userId || data.uid;
+    const userId = data.anonymous === true ? 'anonymous:' + doc.id : (data.userId || data.uid);
     const score = Number(data.score);
 
     const ratingTime =

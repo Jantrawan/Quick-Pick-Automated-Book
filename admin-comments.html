@@ -119,8 +119,8 @@
           return;
         }
         try {
-          const snap = await firebaseDb.collection('users').doc(user.uid).get();
-          if (snap.data()?.role !== 'admin') {
+          const snap = await firebaseDb.collection('users').doc(user.uid).get({source: 'server'});
+          if (snap.data()?.role !== 'admin' || snap.data()?.isBlocked === true) {
             location.href = 'admin-login.html';
             return;
           }
@@ -152,7 +152,7 @@
         allReports = await Promise.all(snap.docs.map(async doc => {
           const item = { ...doc.data(), id: doc.id };
           const profile = await AppState.getCommentProfile(item.reporterId).catch(() => ({}));
-          return { ...item, reporterName: profile.author || 'สมาชิก' };
+          return { ...item, reporterName: item.anonymous === true ? 'ผู้ใช้ที่ลบบัญชีแล้ว' : (profile.author || 'สมาชิก') };
         }));
         renderReportsTable();
       }, showLoadError);

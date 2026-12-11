@@ -31,7 +31,7 @@
       </div>
       <div class="admin-top-actions" style="flex-wrap: wrap;">
         <!-- ส่งออก CSV รายเดือน -->
-        <div class="csv-export-group">
+        <div class="csv-export-group" id="csvExportGroup" style="display:none;">
           <input type="month" id="csvExportMonth" class="month-picker-input" title="เลือกเดือนที่ต้องการส่งออก">
           <button class="btn-yellow" onclick="exportMonthlyCsv()">
             <i class="fi fi-rr-download"></i> ส่งออก CSV รายเดือน
@@ -61,6 +61,15 @@
       </a>
     </nav>
 
+    <section class="chart-box" style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <label for="statsMonth">ช่วงเวลาของสถิติที่แสดง</label>
+        <input type="month" id="statsMonth" class="month-picker-input">
+        <label><input type="checkbox" id="statsAllTime"> ดูทุกเดือน (ใช้โควตาอ่านมากขึ้น)</label>
+        <span id="statsLoadStatus" role="status" aria-live="polite">กำลังตรวจสอบสิทธิ์...</span>
+      </div>
+      <small>ยอดรวม กราฟ คะแนน และประวัติทั้งหมดด้านล่างเป็นของช่วงเวลาที่เลือก ตามเวลาไทย ส่วนการสำรองและลบยังครอบคลุมทุกเดือน</small>
+    </section>
     <!-- 4 Real Metric Cards -->
     <div class="stats-cards-grid">
       <div class="stat-card">
@@ -132,9 +141,11 @@
           <i class="fi fi-rr-comment-heart" style="color: #eab308;"></i>
           <span>ข้อเสนอแนะและความพึงพอใจจริงจากผู้ใช้ (การให้บริการระบบ)</span>
         </div>
-        <span style="font-size: 0.88rem; color: var(--color-text-sub);" id="reviewsSummaryBadge">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><span style="font-size: 0.88rem; color: var(--color-text-sub);" id="reviewsSummaryBadge">
           กำลังโหลด...
         </span>
+          <button type="button" hidden data-main-maintenance style="display:none;" class="action-btn action-btn-delete" onclick="runDataMaintenance(true, ['feedback'])"><i class="fi fi-rr-trash"></i> ลบรีวิวเว็บ</button>
+        </div>
       </div>
 
       <!-- Service Rating Overview Summary -->
@@ -173,9 +184,11 @@
           <i class="fi fi-sr-star" style="color: #f59e0b;"></i>
           <span>คะแนนรีวิวหนังสือแต่ละเรื่อง (Book Ratings)</span>
         </div>
-        <span style="font-size: 0.88rem; color: var(--color-text-sub);" id="bookRatingsSummaryBadge">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><span style="font-size: 0.88rem; color: var(--color-text-sub);" id="bookRatingsSummaryBadge">
           กำลังโหลด...
         </span>
+          <button type="button" hidden data-main-maintenance style="display:none;" class="action-btn action-btn-delete" onclick="runDataMaintenance(true, ['ratings'])"><i class="fi fi-rr-trash"></i> ลบรีวิวหนังสือ</button>
+        </div>
       </div>
 
       <div class="data-table-wrapper">
@@ -205,8 +218,8 @@
           <span>บันทึกประวัติการเข้าชมล่าสุดตามบัญชีผู้ใช้ (Real-time Logs)</span>
           <span style="font-size: 0.85rem; font-weight: 500; color: var(--color-text-sub);" id="totalAccountsBadge"></span>
         </div>
-        <button class="action-btn action-btn-delete" style="cursor: pointer;" onclick="clearStatsData()">
-          <i class="fi fi-rr-trash"></i> ล้างข้อมูลสถิติ
+        <button type="button" hidden data-main-maintenance style="display:none;" class="action-btn action-btn-delete" onclick="runDataMaintenance(true, ['visits','opac'])">
+          <i class="fi fi-rr-trash"></i> ลบยอดเข้าชมผู้ใช้
         </button>
       </div>
       <div class="data-table-wrapper">
@@ -269,6 +282,25 @@
       </div>
     </div>
 
+    <section id="resetPanel" hidden class="admin-table-container" style="padding:18px;">
+      <div class="table-toolbar" style="flex-wrap:wrap;gap:12px;">
+        <div style="font-size:1.15rem;font-weight:700;">สำรองและลบข้อมูลสถิติ</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn-outline" onclick="runDataMaintenance(false, ALL_STATS_GROUPS)"><i class="fi fi-rr-download"></i> สำรองข้อมูล JSON</button>
+          <button type="button" class="action-btn action-btn-delete" onclick="runDataMaintenance(true, ALL_STATS_GROUPS)"><i class="fi fi-rr-trash"></i> ลบข้อมูลทั้งหมด</button>
+        </div>
+      </div>
+      <p>ครอบคลุมรีวิวเว็บ รีวิวหนังสือ ยอดเข้าชมผู้ใช้และการคลิก OPAC ทุกเดือน ไม่รวมความคิดเห็นหรือประวัติแอดมิน</p>
+        <div id="confirmBackupDeletion" hidden style="margin-top:12px;">
+          <label for="resetConfirmInput">ตรวจสอบไฟล์สำรองว่าเปิดได้แล้ว พิมพ์ DELETE เพื่อยืนยัน</label>
+          <input id="resetConfirmInput" type="text" class="form-input" autocomplete="off" placeholder="DELETE">
+          <button type="button" class="action-btn action-btn-delete" id="confirmResetNow">ยืนยันลบจาก Firebase</button>
+          <button type="button" class="btn-outline" id="cancelResetNow">ยกเลิก</button>
+        </div>
+        <p id="maintenanceStatus" role="status" aria-live="polite" style="margin-top:12px;white-space:pre-wrap"></p>
+        <small>ไฟล์สำรองมีข้อมูลส่วนบุคคล โปรดเก็บในที่ปลอดภัย ไม่อัปโหลดเข้า GitHub</small>
+    </section>
+
   </main>
 
   <!-- Dynamic Footer -->
@@ -296,13 +328,48 @@
     let groupedAccountLogs = [];
     let groupedBookRatings = [];
     let unsubscribes = [];
+    let statsGeneration = 0;
+    let statsScope = null;
+    let statsAuthorized = false;
+    let statsServerReady = new Set();
+    let statsErrors = new Set();
+    const STATS_COLLECTIONS = ['visit_logs','opac_clicks','feedbacks','book_ratings'];
+
+    function monthQuery(name, month) {
+      let q = firebaseDb.collection(name).orderBy('createdAt', 'desc');
+      if (!month) return q;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('เดือนที่เลือกไม่ถูกต้อง');
+      const [y,m] = month.split('-').map(Number);
+      const start = new Date(Date.UTC(y,m-1,1)-7*3600000);
+      const end = new Date(Date.UTC(y,m,1)-7*3600000);
+      return q.where('createdAt','>=',firebase.firestore.Timestamp.fromDate(start))
+        .where('createdAt','<',firebase.firestore.Timestamp.fromDate(end));
+    }
+    function stopStats() {
+      statsGeneration++;
+      unsubscribes.forEach(fn=>fn());
+      unsubscribes=[];
+      statsScope=null;
+      statsServerReady.clear();
+      statsErrors.clear();
+    }
+    function changeStatsScope() {
+      const all = document.getElementById('statsAllTime').checked;
+      const input = document.getElementById('statsMonth');
+      input.disabled = all;
+      if (!all && !input.value) { showToast('กรุณาเลือกเดือน','error'); return; }
+      if (statsAuthorized) subscribeRealtimeStats();
+    }
+    window.addEventListener('pagehide', stopStats);
+    window.addEventListener('pageshow', e=>{ if(e.persisted && statsAuthorized) subscribeRealtimeStats(); });
 
     document.addEventListener('DOMContentLoaded', () => {
       const monthInput = document.getElementById('csvExportMonth');
-      if (monthInput) {
-        const now = new Date();
-        monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      }
+      const currentMonth = AppState.getMonthKey(new Date());
+      if (monthInput) monthInput.value = currentMonth;
+      document.getElementById('statsMonth').value = currentMonth;
+      document.getElementById('statsMonth').addEventListener('change', changeStatsScope);
+      document.getElementById('statsAllTime').addEventListener('change', changeStatsScope);
 
       verifyAdminAndStart();
     });
@@ -317,6 +384,9 @@
       }
 
       firebaseAuth.onAuthStateChanged(async (firebaseUser) => {
+        statsAuthorized = false;
+        stopStats();
+        wrapper.style.display = 'none';
         if (!firebaseUser) {
           AppState.logout();
           window.location.replace('admin-login.html');
@@ -324,7 +394,7 @@
         }
 
         try {
-          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get({source: 'server'});
           if (!userDoc.exists || userDoc.data().role !== 'admin') {
             await firebaseAuth.signOut();
             AppState.logout();
@@ -334,6 +404,7 @@
 
           const p = userDoc.data();
           const isMainAdmin = p.isMainAdmin === true;
+          if (p.isBlocked === true) { location.replace('admin-login.html'); return; }
           AppState.setUser({
             uid: firebaseUser.uid,
             username: p.username || 'admin',
@@ -348,9 +419,13 @@
           const subnavUsersLink = document.getElementById('subnavUsersLink');
           if (subnavUsersLink) subnavUsersLink.style.display = isMainAdmin ? '' : 'none';
 
+          document.querySelectorAll('[data-main-maintenance]').forEach(el => { el.hidden = !isMainAdmin; el.style.display = isMainAdmin ? '' : 'none'; });
+          document.getElementById('csvExportGroup').style.display = isMainAdmin ? '' : 'none';
+          document.getElementById('resetPanel').hidden = !isMainAdmin;
           authStatus.style.display = 'none';
           wrapper.style.display = '';
 
+          statsAuthorized = true;
           subscribeRealtimeStats();
         } catch (err) {
           console.error('Admin stats auth error:', err);
@@ -374,59 +449,57 @@
     }
 
     function subscribeRealtimeStats() {
-      unsubscribes.forEach(fn => fn());
-      unsubscribes = [];
-
-      // 1. Real-time Visit Logs (หน้าหลักเท่านั้น)
-      const unsubVisits = firebaseDb.collection('visit_logs')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawVisits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          updateAllStatsUI();
-        }, (err) => {
-          console.error('visit_logs listener error:', err);
-          showToast('โหลดประวัติการเข้าชมไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
+      const month = document.getElementById('statsAllTime').checked ? '' : document.getElementById('statsMonth').value;
+      if (statsScope === month && unsubscribes.length) return;
+      stopStats();
+      statsScope = month;
+      const generation = statsGeneration;
+      currentLogsPage = 1;
+      rawVisits = []; rawOpacClicks = []; rawServiceFeedbacks = []; rawBookRatings = [];
+      groupedBookRatings = [];
+      updateAllStatsUI();
+      renderRatingOverview([]); renderReviewsTable([]); renderBookRatingsTable([], []);
+      const status = document.getElementById('statsLoadStatus');
+      const badge = document.getElementById('realtimeBadge');
+      function updateStatus() {
+        const scope = month || 'ทุกเดือน';
+        const ready = statsServerReady.size === STATS_COLLECTIONS.length && !statsErrors.size;
+        status.textContent = statsErrors.size ? 'ข้อมูลไม่ครบ: '+[...statsErrors].join(', ') : ready ? 'ข้อมูลจากเซิร์ฟเวอร์: '+scope : 'กำลังโหลด/ข้อมูลอาจยังไม่ครบ: '+scope;
+        badge.textContent = ready ? 'เชื่อมต่อ Firebase Real-time' : 'ยังไม่ยืนยันข้อมูลครบจากเซิร์ฟเวอร์';
+      }
+      updateStatus();
+      STATS_COLLECTIONS.forEach(name=>{
+        const records = new Map();
+        const unsubscribe = monthQuery(name, month).onSnapshot({includeMetadataChanges:true}, snap=>{
+          if (generation !== statsGeneration) return;
+          if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) statsServerReady.add(name);
+          else statsServerReady.delete(name);
+          const changes = snap.docChanges();
+          changes.forEach(change=>{
+            if (change.type === 'removed') records.delete(change.doc.id);
+            else records.set(change.doc.id, {id:change.doc.id,...change.doc.data()});
+          });
+          if (changes.length) {
+            const rows = [...records.values()].sort((a,b)=>getDocDate(b)-getDocDate(a));
+            if (name === 'visit_logs') { rawVisits=rows; updateAllStatsUI(); }
+            if (name === 'opac_clicks') { rawOpacClicks=rows; updateMetricsCards(); }
+            if (name === 'feedbacks') {
+              rawServiceFeedbacks=rows.filter(f=>f.type!=='book');
+              updateMetricsCards(); renderRatingOverview(rawServiceFeedbacks); renderReviewsTable(rawServiceFeedbacks);
+            }
+            if (name === 'book_ratings') {
+              rawBookRatings=rows; groupedBookRatings=groupRatingsByBook(rows); renderBookRatingsTable(groupedBookRatings,rows);
+            }
+          }
+          updateStatus();
+        }, err=>{
+          if (generation !== statsGeneration) return;
+          statsErrors.add(name); statsServerReady.delete(name); updateStatus();
+          console.error(name+' listener error:',err);
+          showToast('โหลดสถิติไม่สำเร็จ: '+(err.code||'UNKNOWN'),'error');
         });
-
-      // 2. Real-time OPAC Clicks
-      const unsubOpac = firebaseDb.collection('opac_clicks')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawOpacClicks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          updateMetricsCards();
-        }, (err) => {
-          console.error('opac_clicks listener error:', err);
-        });
-
-      // 3. Real-time Service Feedbacks & Satisfaction (เฉพาะความพึงพอใจบริการ ไม่รวมรีวิวหนังสือ)
-      const unsubFeedbacks = firebaseDb.collection('feedbacks')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawServiceFeedbacks = snap.docs
-            .map(d => ({ id: d.id, ...d.data() }))
-            .filter(f => f.type !== 'book');
-
-          updateMetricsCards();
-          renderRatingOverview(rawServiceFeedbacks);
-          renderReviewsTable(rawServiceFeedbacks);
-        }, (err) => {
-          console.error('feedbacks listener error:', err);
-          showToast('โหลดข้อมูลข้อเสนอแนะไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
-        });
-
-      // 4. Real-time Book Ratings (คะแนนรีวิวหนังสือแต่ละเรื่อง แยกออกมาต่างหาก)
-      const unsubBookRatings = firebaseDb.collection('book_ratings')
-        .orderBy('createdAt', 'desc')
-        .onSnapshot((snap) => {
-          rawBookRatings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          groupedBookRatings = groupRatingsByBook(rawBookRatings);
-          renderBookRatingsTable(groupedBookRatings, rawBookRatings);
-        }, (err) => {
-          console.error('book_ratings listener error:', err);
-          showToast('โหลดคะแนนรีวิวหนังสือไม่สำเร็จ: ' + (err.code || 'UNKNOWN'), 'error');
-        });
-
-      unsubscribes.push(unsubVisits, unsubOpac, unsubFeedbacks, unsubBookRatings);
+        unsubscribes.push(unsubscribe);
+      });
     }
 
     function updateAllStatsUI() {
@@ -831,7 +904,8 @@
     /**
      * ส่งออกรายงานสถิติรายเดือนเป็นไฟล์ CSV (ไม่นับรวมยอดแอดมิน)
      */
-    function exportMonthlyCsv() {
+    async function exportMonthlyCsv() {
+      try { await requireMainAdmin(); } catch (err) { showToast('เฉพาะแอดมินหลักเท่านั้น', 'error'); return; }
       const monthInput = document.getElementById('csvExportMonth');
       const selectedMonth = monthInput ? monthInput.value : '';
       if (!selectedMonth) {
@@ -839,10 +913,27 @@
         return;
       }
 
-      const monthVisits = getUserVisits().filter(v => (v.monthKey || AppState.getMonthKey(getDocDate(v))) === selectedMonth);
-      const monthOpac = rawOpacClicks.filter(o => (o.monthKey || AppState.getMonthKey(getDocDate(o))) === selectedMonth);
-      const monthFeedbacks = rawServiceFeedbacks.filter(f => (f.monthKey || AppState.getMonthKey(getDocDate(f))) === selectedMonth);
-      const monthBookRatings = rawBookRatings.filter(r => (r.monthKey || AppState.getMonthKey(getDocDate(r))) === selectedMonth);
+      let monthVisits, monthOpac, monthFeedbacks, monthBookRatings;
+      try {
+        // Reuse confirmed live data only when the current view covers the export month.
+        if ((statsScope === selectedMonth || statsScope === '') && statsServerReady.size === 4 && !statsErrors.size) {
+          const inMonth = r => AppState.getMonthKey(getDocDate(r)) === selectedMonth;
+          monthVisits = getUserVisits().filter(inMonth);
+          monthOpac = rawOpacClicks.filter(inMonth);
+          monthFeedbacks = rawServiceFeedbacks.filter(inMonth);
+          monthBookRatings = rawBookRatings.filter(inMonth);
+        } else {
+          const snapshots = await Promise.all(STATS_COLLECTIONS.map(name=>monthQuery(name, selectedMonth).get({source:'server'})));
+          const rows = snapshots.map(snap=>snap.docs.map(d=>({id:d.id,...d.data()})));
+          monthVisits = rows[0].filter(v=>v.accountType!=='admin');
+          monthOpac = rows[1];
+          monthFeedbacks = rows[2].filter(f=>f.type!=='book');
+          monthBookRatings = rows[3];
+        }
+        await requireMainAdmin();
+      } catch(err) {
+        showToast('ส่งออกไม่สำเร็จ: '+(err.code||err.message),'error'); return;
+      }
       const monthBookSummaries = groupRatingsByBook(monthBookRatings);
       const monthAccounts = groupVisitsByAccount(monthVisits);
 
@@ -940,30 +1031,161 @@
       showToast(`ส่งออกไฟล์ CSV ประจำเดือน ${selectedMonth} เรียบร้อยแล้ว`, 'success');
     }
 
-    async function clearStatsData() {
-      if (!confirm('คุณต้องการล้างประวัติการเข้าชมและยอดคลิก OPAC ทั้งหมดใน Firebase ใช่หรือไม่? (ไม่ลบข้อเสนอแนะและคะแนนรีวิวหนังสือ)')) return;
-
-      showToast('กำลังล้างข้อมูลสถิติใน Firebase...', 'info');
-      try {
-        await deleteCollectionInBatches('visit_logs');
-        await deleteCollectionInBatches('opac_clicks');
-        currentLogsPage = 1;
-        showToast('ล้างข้อมูลสถิติการเข้าชมเรียบร้อยแล้ว', 'success');
-      } catch (err) {
-        console.error('Clear stats error:', err);
-        showToast('ล้างข้อมูลไม่สำเร็จ: ' + (err.code || err.message), 'error');
-      }
+    const RESET_GROUPS = {
+      visits: ['visit_logs', 'visit_logs_guards'],
+      opac: ['opac_clicks', 'opac_clicks_guards'],
+      ratings: ['book_ratings'],
+      feedback: ['feedbacks'],
+      comments: ['comment_reports', 'comments']
+    };
+    const ALL_STATS_GROUPS = ['feedback', 'ratings', 'visits', 'opac'];
+    const GROUP_LABELS = {feedback:'รีวิวเว็บ', ratings:'รีวิวหนังสือ', visits:'ยอดเข้าชมผู้ใช้', opac:'การคลิก OPAC'};
+    let maintenanceBusy = false;
+    async function requireMainAdmin() {
+      const user = firebaseAuth.currentUser;
+      if (!user || user.isAnonymous) throw new Error('กรุณาเข้าสู่ระบบ');
+      const snap = await firebaseDb.collection('users').doc(user.uid).get({source:'server'});
+      const p = snap.data();
+      if (!p || p.role !== 'admin' || p.isMainAdmin !== true || p.isBlocked === true || firebaseAuth.currentUser?.uid !== user.uid) throw new Error('เฉพาะแอดมินหลักเท่านั้น');
+      return user.uid;
     }
-
-    async function deleteCollectionInBatches(collectionName) {
-      const snap = await firebaseDb.collection(collectionName).get();
-      if (snap.empty) return;
-
-      const docs = snap.docs;
-      for (let i = 0; i < docs.length; i += 400) {
-        const batch = firebaseDb.batch();
-        docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
+    // JSON tagged types: preserve Firestore timestamps and other special values.
+    function encodeBackup(v) {
+      if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+      if (typeof v === 'number') return Number.isFinite(v) ? v : {type:'number', value:String(v)};
+      if (v instanceof firebase.firestore.Timestamp) return {type:'timestamp', seconds:v.seconds, nanoseconds:v.nanoseconds};
+      if (v instanceof firebase.firestore.GeoPoint) return {type:'geopoint', latitude:v.latitude, longitude:v.longitude};
+      if (firebase.firestore.DocumentReference && v instanceof firebase.firestore.DocumentReference) return {type:'reference', path:v.path};
+      if (firebase.firestore.Blob && v instanceof firebase.firestore.Blob) return {type:'bytes', base64:v.toBase64()};
+      if (Array.isArray(v)) return v.map(encodeBackup);
+      if (typeof v === 'object') return {type:'map', fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encodeBackup(x)]))};
+      throw new Error('พบชนิดข้อมูลที่สำรองไม่ได้');
+    }
+    function downloadBackup(data) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'quickpick-backup-' + new Date().toISOString().replace(/[:.]/g,'-') + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 30000);
+    }
+    function confirmDownloadedBackup() {
+      return new Promise(resolve=>{
+        const panel = document.getElementById('confirmBackupDeletion');
+        const input = document.getElementById('resetConfirmInput');
+        const confirmBtn = document.getElementById('confirmResetNow');
+        const cancelBtn = document.getElementById('cancelResetNow');
+        panel.hidden = false;
+        input.disabled = false; input.value = ''; confirmBtn.disabled = false; cancelBtn.disabled = false;
+        let timer;
+        const finish = accepted=>{
+          clearTimeout(timer); panel.hidden = true;
+          confirmBtn.onclick = null; cancelBtn.onclick = null;
+          resolve(accepted);
+        };
+        confirmBtn.onclick = ()=>{
+          if (input.value !== 'DELETE') { showToast('กรุณาพิมพ์ DELETE ให้ถูกต้อง','error'); return; }
+          finish(true);
+        };
+        cancelBtn.onclick = ()=>finish(false);
+        timer = setTimeout(()=>finish(false),300000);
+        input.focus();
+      });
+    }
+    async function runDataMaintenance(shouldDelete, groups) {
+      if (maintenanceBusy) return;
+      const keys = [...new Set(groups || [])].filter(k => ALL_STATS_GROUPS.includes(k));
+      const names = [...new Set(keys.flatMap(k=>RESET_GROUPS[k] || []))];
+      if (!names.length) { showToast('กรุณาเลือกข้อมูล', 'error'); return; }
+      if (shouldDelete && !confirm('จะสำรองและลบ '+keys.map(k=>GROUP_LABELS[k]).join(', ')+' ทุกเดือนจาก Firestore จริง การบันทึกข้อมูลจะหยุดชั่วคราว ยืนยันหรือไม่?')) return;
+      maintenanceBusy = true;
+      const status = document.getElementById('maintenanceStatus');
+      const controls = document.querySelectorAll('#resetPanel button, #resetPanel input, [data-main-maintenance]');
+      controls.forEach(e=>e.disabled=true);
+      const lock = firebaseDb.collection('system_settings').doc('stats_reset');
+      const token = firebaseDb.collection('system_settings').doc().id;
+      let acquired = false, deleted = 0, uid = null, started = 0;
+      try {
+        uid = await requireMainAdmin();
+        // Serialize backups/resets; server rules enforce the lease (30 minutes).
+        await firebaseDb.runTransaction(async tx=>{
+          const snap = await tx.get(lock);
+          const old = snap.data();
+          if (old?.active && Date.now() - old.startedAt.toMillis() < 1800000) throw new Error('มีงานสำรองหรือรีเซ็ตกำลังทำงานอยู่');
+          tx.set(lock, {active:true, owner:uid, token, startedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        });
+        acquired = true;
+        const lease = await lock.get({source:'server'});
+        started = lease.data().startedAt.toMillis();
+        async function verifyLease() {
+          if (await requireMainAdmin() !== uid) throw new Error('บัญชีเปลี่ยน');
+          const data = (await lock.get({source:'server'})).data();
+          if (!data?.active || data.token !== token || data.owner !== uid || Date.now() - started >= 1200000) throw new Error('หมดเวลางานหรือสิทธิ์เปลี่ยน กรุณาตรวจสอบข้อมูลก่อนเริ่มใหม่');
+        }
+        const snapshots = new Map();
+        const userVisitIds = new Set();
+        const backup = {format:'quickpick-firestore-json-v1', exportedAt:new Date().toISOString(), groups:keys, collections:{}};
+        for (const name of names) {
+          await verifyLease();
+          status.textContent = 'กำลังอ่านข้อมูล: ' + name;
+          const snap = await firebaseDb.collection(name).get({source:'server'});
+          let docs = snap.docs;
+          if (name === 'visit_logs') {
+            docs = docs.filter(doc => doc.data().accountType !== 'admin');
+            docs.forEach(doc => userVisitIds.add(doc.id));
+          }
+          if (name === 'visit_logs_guards') docs = docs.filter(doc => userVisitIds.has(doc.data().logId));
+          snapshots.set(name, docs);
+          backup.collections[name] = docs.map(doc=>({id:doc.id, path:doc.ref.path, data:encodeBackup(doc.data())}));
+        }
+        const total = [...snapshots.values()].reduce((n,docs)=>n+docs.length,0);
+        downloadBackup(backup);
+        status.textContent = `ส่งไฟล์สำรองให้เบราว์เซอร์แล้ว (${total} เอกสาร) กรุณาตรวจว่าไฟล์ถูกบันทึกเรียบร้อย`;
+        if (!shouldDelete) return;
+        document.getElementById('resetPanel').scrollIntoView({behavior:'smooth', block:'center'});
+        if (!(await confirmDownloadedBackup())) { status.textContent += '\nยกเลิกการลบ'; return; }
+        for (const [name, docs] of snapshots) {
+          for (let i=0;i<docs.length;i+=400) {
+            await verifyLease();
+            const batch = firebaseDb.batch();
+            const chunk = docs.slice(i,i+400);
+            chunk.forEach(doc=>batch.delete(doc.ref));
+            await batch.commit();
+            deleted += chunk.length;
+            status.textContent = `ลบจาก Firebase แล้ว ${deleted}/${total} เอกสาร (${name})`;
+          }
+        }
+        await verifyLease();
+        const remaining = [];
+        for (const name of names) {
+          if (name === 'visit_logs' || name === 'visit_logs_guards') {
+            const snap = await firebaseDb.collection(name).get({source:'server'});
+            const stillExists = name === 'visit_logs'
+              ? snap.docs.some(doc => doc.data().accountType !== 'admin')
+              : snap.docs.some(doc => userVisitIds.has(doc.data().logId));
+            if (stillExists) remaining.push(name);
+          } else {
+            const snap = await firebaseDb.collection(name).limit(1).get({source:'server'});
+            if (!snap.empty) remaining.push(name);
+          }
+        }
+        currentLogsPage = 1;
+        status.textContent = remaining.length ? 'ลบข้อมูลชุดที่สำรองแล้ว แต่ยังพบข้อมูล: '+remaining.join(', ') : `ลบจาก Firestore และตรวจสอบแล้ว ${deleted} เอกสาร (ก่อนปลดล็อก)`;
+        showToast(remaining.length ? 'ยังมีข้อมูลเหลือ กรุณาตรวจสอบ' : 'รีเซ็ตข้อมูลเรียบร้อย', remaining.length ? 'info' : 'success');
+      } catch (err) {
+        console.error('Data maintenance:',err);
+        status.textContent = `ดำเนินการไม่ครบ (ยืนยันการลบแล้ว ${deleted} เอกสาร): ${err.message || err.code} กรุณาตรวจข้อมูลจริงก่อนเริ่มใหม่`;
+        showToast('ดำเนินการไม่สำเร็จหรือสำเร็จบางส่วน', 'error');
+      } finally {
+        if (acquired) {
+          try { await firebaseDb.runTransaction(async tx=>{
+            const snap = await tx.get(lock);
+            if (snap.data()?.token === token && snap.data()?.owner === uid) tx.delete(lock);
+          }); } catch (err) { status.textContent += '\nปลดล็อกไม่สำเร็จ ระบบจะหมดล็อกอัตโนมัติภายใน 30 นาทีจากเวลาเริ่ม'; }
+        }
+        maintenanceBusy = false;
+        controls.forEach(e=>e.disabled=false);
       }
     }
 

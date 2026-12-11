@@ -25,6 +25,36 @@ function resolveBookCoverUrl(rawUrl) {
   return url;
 }
 
+// Shared DOM and URL helpers: never interpret user text as HTML.
+function qpElement(tag, className = '', text = null) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== null) el.textContent = String(text);
+  return el;
+}
+function qpSafeUrl(value, fallback = '', allowImageData = false) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return fallback;
+  if (allowImageData && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(raw)) return raw;
+  try {
+    const url = new URL(raw, document.baseURI);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return fallback;
+    if (url.protocol === 'http:' && url.origin !== location.origin) return fallback;
+    return url.href;
+  } catch { return fallback; }
+}
+function qpAvatar(value, alt, className = '') {
+  const fallback = qpElement('i', 'fi fi-rr-user');
+  const src = qpSafeUrl(value, '', true);
+  if (!src) return fallback;
+  const image = qpElement('img', className);
+  image.alt = String(alt || 'รูปโปรไฟล์');
+  image.referrerPolicy = 'no-referrer';
+  image.addEventListener('error', () => image.replaceWith(fallback), { once: true });
+  image.src = src;
+  return image;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   renderNavbar();
@@ -79,9 +109,7 @@ function renderNavbar() {
   if (user) {
     const isAdmin = user.role === 'admin';
     const isMainAdmin = isAdmin && user.isMainAdmin === true;
-    const avatarHtml = user.avatar
-      ? `<img src="${user.avatar}" alt="${user.name || user.username}" class="nav-avatar-img">`
-      : `<i class="fi fi-rr-user"></i>`;
+    const avatarHtml = '<span class="qp-avatar-slot" style="display:contents"></span>';
 
     let menuItemsHtml = '';
 
@@ -140,7 +168,7 @@ function renderNavbar() {
               ${avatarHtml}
             </div>
             <div>
-              <div class="dropdown-user-name">${user.name || user.username}</div>
+              <div class="dropdown-user-name"></div>
               <div class="dropdown-user-role">${isAdmin ? 'ผู้ดูแลระบบ (Admin)' : 'สมาชิก'}</div>
             </div>
           </div>
@@ -173,6 +201,12 @@ function renderNavbar() {
     </div>
   `;
 
+  if (user) {
+    navContainer.querySelector('.dropdown-user-name').textContent = user.name || user.username || 'สมาชิก';
+    navContainer.querySelectorAll('.qp-avatar-slot').forEach(slot => {
+      slot.replaceWith(qpAvatar(user.avatar, user.name || user.username, 'nav-avatar-img'));
+    });
+  }
   const toggle = navContainer.querySelector('.theme-toggle-input');
   if (toggle) {
     toggle.addEventListener('change', (e) => {
@@ -271,11 +305,8 @@ function showToast(message, type = 'info') {
   const toast = document.createElement('div');
   toast.className = `toast ${type === 'success' ? 'toast-success' : type === 'error' ? 'toast-error' : ''}`;
 
-  let icon = '<i class="fi fi-rr-info"></i>';
-  if (type === 'success') icon = '<i class="fi fi-rr-check"></i>';
-  if (type === 'error') icon = '<i class="fi fi-rr-cross-circle"></i>';
-
-  toast.innerHTML = `${icon} <span>${message}</span>`;
+  const icon = qpElement('i', 'fi ' + (type === 'success' ? 'fi-rr-check' : type === 'error' ? 'fi-rr-cross-circle' : 'fi-rr-info'));
+  toast.append(icon, document.createTextNode(' '), qpElement('span', '', message));
   container.appendChild(toast);
 
   setTimeout(() => {
@@ -332,6 +363,7 @@ function closeCommonModal() {
 async function handleLogout() {
   try {
     if (typeof firebaseAuth !== 'undefined' && firebaseAuth) await firebaseAuth.signOut();
+    if (typeof BookAPI !== 'undefined') BookAPI.clearAdminCache();
     AppState.logout();
     window.location.replace('index.html');
   } catch (err) {
@@ -441,9 +473,19 @@ function initAccountPermissionGuard() {
             'admin-login.html'
           ].includes(page);
 
+          // บัญชีที่เริ่มลบแล้วให้กลับมาดำเนินการต่อ แม้โปรไฟล์ถูกลบไปแล้ว
+          try {
+            const pending = await firebaseDb.collection('account_deletions').doc(uid).get({ source: 'server' });
+            if (version !== accountGuardVersion || firebaseAuth.currentUser?.uid !== uid) return;
+            if (pending.exists && pending.data().mode === 'self_v1') {
+              AppState.logout();
+              AppState.stopLibrarySync();
+              if (page !== 'profile.html' && !authPage) window.location.replace('profile.html');
+              return;
+            }
+          } catch (err) { console.error('Deletion recovery:', err); return; }
           // ยังไม่สร้างโปรไฟล์ระหว่างสมัครสมาชิก
           if (!snapshot.exists && authPage) return;
-
           if (!snapshot.exists) {
             AppState.logout();
             await firebaseAuth.signOut().catch(console.error);
@@ -507,13 +549,19 @@ function initAccountPermissionGuard() {
             return;
           }
 
+          // โหลดหน้าแอดมินใหม่เมื่อสิทธิ์หลัก/รองเปลี่ยน เพื่อปรับปุ่มเฉพาะสิทธิ์
+          if (page.startsWith('admin') && page !== 'admin-login.html' && previousUser?.uid === uid && previousUser.role === 'admin' && role === 'admin' && Boolean(previousUser.isMainAdmin) !== updatedUser.isMainAdmin) {
+            window.location.reload();
+            return;
+          }
+
           // จำกัดหน้าจัดการสิทธิ์เฉพาะแอดมินหลัก
           if (
             page === 'admin-users.html'
             && !updatedUser.isMainAdmin
           ) {
             window.location.replace(
-              role === 'admin' ? 'admin.html' : 'index.html'
+              role === 'admin' ? 'admin-comments.html' : 'index.html'
             );
           }
         },

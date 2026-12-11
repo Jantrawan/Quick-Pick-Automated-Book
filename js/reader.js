@@ -38,7 +38,7 @@ function initBookRatingComponent() {
       currentBookRating = parseInt(s.dataset.star, 10);
       updateStarDisplay(currentBookRating);
       if (btnRate) {
-        btnRate.innerHTML = `<i class="fi fi-rr-star"></i> บันทึกคะแนน ${currentBookRating} ดาว`;
+        btnRate.replaceChildren(qpElement('i', 'fi fi-rr-star'), document.createTextNode(` บันทึกคะแนน ${currentBookRating} ดาว`));
       }
     });
   });
@@ -55,7 +55,8 @@ async function loadBookAverageRating(bookId) {
   try {
     const { average, count } = await AppState.getBookRatingSummary(bookId);
     if (count > 0) {
-      summaryEl.innerHTML = `<span style="color: #eab308;">★</span> คะแนนเฉลี่ย <strong>${average.toFixed(1)} / 5.0</strong> (จาก ${count.toLocaleString()} ผู้ให้คะแนน)`;
+      const star = qpElement('span', '', '★'); star.style.color = '#eab308';
+      summaryEl.replaceChildren(star, document.createTextNode(' คะแนนเฉลี่ย '), qpElement('strong', '', `${average.toFixed(1)} / 5.0`), document.createTextNode(` (จาก ${count.toLocaleString()} ผู้ให้คะแนน)`));
     } else {
       summaryEl.textContent = 'ยังไม่มีคะแนนประเมิน เป็นคนแรกที่ให้ดาวหนังสือเล่มนี้!';
     }
@@ -78,7 +79,9 @@ async function handleRateCurrentBook() {
 
     const statusEl = document.getElementById('bookRatingStatusText');
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color: #10b981; font-weight: 600;"><i class="fi fi-sr-check"></i> บันทึกคะแนน ${currentBookRating} ดาว ให้แก่เรื่องนี้เรียบร้อยแล้ว</span>`;
+      const status = qpElement('span'); status.style.cssText = 'color:#10b981;font-weight:600';
+      status.append(qpElement('i', 'fi fi-sr-check'), document.createTextNode(` บันทึกคะแนน ${currentBookRating} ดาว ให้แก่เรื่องนี้เรียบร้อยแล้ว`));
+      statusEl.replaceChildren(status);
     }
 
     await loadBookAverageRating(bookId);
@@ -143,20 +146,11 @@ async function loadReaderBook() {
   }
 
   try {
-    const books = await BookAPI.getAllBooks();
-    allActiveBooks = books.filter(b => b.status === 'active' || b.status === true || !b.status);
-
-    if (allActiveBooks.length === 0) {
-      allActiveBooks = books;
-    }
-
-    if (targetId) {
-      currentBook = books.find(b => String(b.book_id ?? b.id) === targetId);
-    }
-
-    if (!currentBook) {
-      currentBook = pickRandomBook(currentFilterTime);
-    }
+    const books = await BookAPI.getAllBooks({ forceRefresh: true });
+    allActiveBooks = books.filter(b => b.status === 'active');
+    currentBook = targetId
+      ? allActiveBooks.find(b => String(b.book_id ?? b.id) === targetId) || null
+      : pickRandomBook(currentFilterTime);
 
     if (currentBook) {
       renderBookDetails(currentBook);
@@ -223,22 +217,32 @@ function renderBookDetails(book) {
       ? resolveBookCoverUrl(book.cover_url)
       : (book.cover_url || 'assets/logo.png');
 
-    if (book.cover_url && coverSrc !== 'assets/logo.png') {
-      coverWrapEl.innerHTML = `<img src="${coverSrc}" alt="${escapeCommentHtml(book.title)}" referrerpolicy="no-referrer" class="book-card-cover-img" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'book-card-cover-placeholder\\'><i class=\\'fi fi-rr-book-alt\\' style=\\'font-size: 2.2rem;\\'></i><div style=\\'font-size:0.8rem; font-weight:600;\\'>${escapeCommentHtml(book.title)}</div></div>';">`;
-    } else {
-      coverWrapEl.innerHTML = `
-        <div class="book-card-cover-placeholder">
-          <i class="fi fi-rr-book-alt" style="font-size: 2.2rem;"></i>
-          <div style="font-size: 0.8rem; font-weight: 600;">${escapeCommentHtml(book.title)}</div>
-        </div>
-      `;
-    }
+    const showPlaceholder = () => {
+      const placeholder = qpElement('div', 'book-card-cover-placeholder');
+      const icon = qpElement('i', 'fi fi-rr-book-alt');
+      icon.style.fontSize = '2.2rem';
+      const title = qpElement('div', '', book.title || '');
+      title.style.cssText = 'font-size:0.8rem;font-weight:600';
+      placeholder.append(icon, title);
+      coverWrapEl.replaceChildren(placeholder);
+    };
+    const safeCover = qpSafeUrl(coverSrc);
+    if (book.cover_url && coverSrc !== 'assets/logo.png' && safeCover) {
+      const image = qpElement('img', 'book-card-cover-img');
+      image.alt = String(book.title || '');
+      image.referrerPolicy = 'no-referrer';
+      image.addEventListener('error', () => {
+        if (coverWrapEl.contains(image)) showPlaceholder();
+      }, { once: true });
+      coverWrapEl.replaceChildren(image);
+      image.src = safeCover;
+    } else showPlaceholder();
   }
 
   if (btnOpac) {
     btnOpac.onclick = () => {
       AppState.recordOpacClick(book.title || 'นวนิยาย');
-      const opacUrl = book.opac_url || 'https://webopac.lib.buu.ac.th/';
+      const opacUrl = qpSafeUrl(book.opac_url, 'https://webopac.lib.buu.ac.th/');
       window.open(opacUrl, '_blank', 'noopener,noreferrer');
     };
   }
@@ -288,14 +292,15 @@ function updateFavoriteButtonState(bookId) {
 let randomNextBusy = false;
 async function handleRandomNext() {
   if (randomNextBusy) return;
-  const nextBook = pickRandomBook(currentFilterTime);
-  if (!nextBook || (currentBook && String(nextBook.book_id ?? nextBook.id) === String(currentBook.book_id ?? currentBook.id))) {
-    showToast('ไม่มีหนังสือเรื่องอื่นในหมวดหมู่นี้', 'info');
-    return;
-  }
   randomNextBusy = true;
   const uid = firebaseAuth.currentUser?.uid;
   try {
+    allActiveBooks = (await BookAPI.getAllBooks({ forceRefresh: true })).filter(b => b.status === 'active');
+    const nextBook = pickRandomBook(currentFilterTime);
+    if (!nextBook || (currentBook && String(nextBook.book_id ?? nextBook.id) === String(currentBook.book_id ?? currentBook.id))) {
+      showToast('ไม่มีหนังสือเรื่องอื่นในหมวดหมู่นี้', 'info');
+      return;
+    }
     if (currentBook) await AppState.addToHistory(currentBook, 'skipped');
     if (firebaseAuth.currentUser?.uid !== uid) return;
     currentBook = nextBook;
@@ -381,14 +386,6 @@ function openRatingModal() {
 }
 
 
-// ป้องกัน HTML Injection
-function escapeCommentHtml(str) {
-  return String(str ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;',
-    '"': '&quot;', "'": '&#39;'
-  }[char]));
-}
-
 // แสดงวันและเวลาของความคิดเห็น
 function formatCommentTime(item) {
   const date = item.createdAt?.toDate?.()
@@ -400,52 +397,79 @@ function formatCommentTime(item) {
   });
 }
 
-// รูปโปรไฟล์ความคิดเห็น
+// Comment DOM: text and IDs are assigned as properties, not parsed as HTML.
 function renderCommentAvatar(item) {
-  const avatar = String(item.avatar || '');
-  const valid = /^https?:\/\//i.test(avatar)
-    || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(avatar);
-  return `<div class="comment-avatar">
-    ${valid
-      ? `<img src="${escapeCommentHtml(avatar)}" alt="รูปโปรไฟล์" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><i class="fi fi-rr-user" hidden></i>`
-      : '<i class="fi fi-rr-user"></i>'}
-  </div>`;
+  const el = qpElement('div', 'comment-avatar');
+  el.append(qpAvatar(item.avatar, 'รูปโปรไฟล์'));
+  return el;
 }
-
-// เมนูจัดการความคิดเห็น
+function commentButton(action, id, label, icon = '', className = 'comment-action-link') {
+  const button = qpElement('button', className);
+  button.type = 'button';
+  button.dataset.action = action;
+  button.dataset.id = String(id);
+  if (icon) button.append(qpElement('i', 'fi ' + icon), document.createTextNode(' '));
+  button.append(document.createTextNode(label));
+  return button;
+}
 function renderCommentActions(item, uid, legacy = false) {
-  if (!uid || legacy) return '';
+  const fragment = document.createDocumentFragment();
+  if (!uid || legacy) return fragment;
   if (item.userId === uid) {
-    return `<button type="button" class="comment-action-link comment-delete-btn"
-      data-action="delete" data-id="${escapeCommentHtml(item.id)}">
-      <i class="fi fi-rr-trash"></i> ลบ
-    </button>`;
+    fragment.append(commentButton('delete', item.id, 'ลบ', 'fi-rr-trash', 'comment-action-link comment-delete-btn'));
+    return fragment;
   }
-  return `<details class="comment-more-menu">
-    <summary title="จัดการความคิดเห็น" aria-label="เมนูความคิดเห็น">⋯</summary>
-    <div class="comment-menu-dropdown">
-      <button type="button" data-action="report" data-id="${escapeCommentHtml(item.id)}">
-        <i class="fi fi-rr-flag"></i> รายงานความคิดเห็น
-      </button>
-      <button type="button" data-action="spoiler" data-id="${escapeCommentHtml(item.id)}">
-        <i class="fi fi-rr-eye-crossed"></i> ติดเครื่องหมายสปอยล์
-      </button>
-    </div>
-  </details>`;
+  const details = qpElement('details', 'comment-more-menu');
+  const summary = qpElement('summary', '', '⋯');
+  summary.title = 'จัดการความคิดเห็น';
+  summary.setAttribute('aria-label', 'เมนูความคิดเห็น');
+  const menu = qpElement('div', 'comment-menu-dropdown');
+  menu.append(commentButton('report', item.id, 'รายงานความคิดเห็น', 'fi-rr-flag', ''), commentButton('spoiler', item.id, 'ติดเครื่องหมายสปอยล์', 'fi-rr-eye-crossed', ''));
+  details.append(summary, menu);
+  fragment.append(details);
+  return fragment;
 }
-
-// แสดงข้อความและซ่อนสปอยล์
 function renderCommentText(item, spoilers) {
-  const text = escapeCommentHtml(item.text);
-  if (item.isSpoiler || spoilers.includes(item.id)) {
-    return `<details class="comment-spoiler">
-      <summary><i class="fi fi-rr-eye-crossed"></i>
-        ความคิดเห็นนี้อาจมีสปอยล์ — กดเพื่ออ่าน
-      </summary>
-      <div class="comment-text-content">${text}</div>
-    </details>`;
+  const content = qpElement('div', 'comment-text-content', item.text ?? '');
+  if (!item.isSpoiler && !spoilers.includes(item.id)) return content;
+  const details = qpElement('details', 'comment-spoiler');
+  const summary = qpElement('summary');
+  summary.append(qpElement('i', 'fi fi-rr-eye-crossed'), document.createTextNode(' ความคิดเห็นนี้อาจมีสปอยล์ — กดเพื่ออ่าน'));
+  details.append(summary, content);
+  return details;
+}
+function commentAuthor(item, className) {
+  const author = qpElement('div', className, item.author || 'สมาชิก');
+  author.append(document.createTextNode(' '), qpElement('span', 'comment-time', formatCommentTime(item)));
+  return author;
+}
+function buildCommentRow(item, uid, spoilers) {
+  const id = String(item.id);
+  const likedBy = Array.isArray(item.likedBy) ? item.likedBy : [];
+  const liked = likedBy.includes(uid);
+  const row = qpElement('div', 'comment-row'); row.id = 'comment_' + id;
+  const body = qpElement('div', 'comment-body');
+  const bubble = qpElement('div', 'comment-bubble');
+  const footer = qpElement('div', 'comment-bubble-footer');
+  footer.append(commentButton('like', id, `${liked ? 'ถูกใจแล้ว' : 'ถูกใจ'} ${likedBy.length}`, liked ? 'fi-sr-heart' : 'fi-rr-heart', 'comment-action-link' + (liked ? ' liked' : '')), commentButton('reply', id, 'ตอบกลับ', 'fi-rr-reply'), renderCommentActions(item, uid));
+  bubble.append(renderCommentText(item, spoilers), footer);
+  body.append(commentAuthor(item, 'comment-author-name'), bubble);
+  for (const reply of (Array.isArray(item.replies) ? item.replies : [])) {
+    const replyRow = qpElement('div', 'comment-reply-row');
+    const replyBody = qpElement('div', 'reply-body');
+    const replyBubble = qpElement('div', 'reply-bubble');
+    const replyFooter = qpElement('div', 'reply-bubble-footer');
+    replyFooter.append(commentButton('reply', id, 'ตอบกลับ'), renderCommentActions(reply, uid, !reply.parentId));
+    replyBubble.append(renderCommentText(reply, spoilers), replyFooter);
+    replyBody.append(commentAuthor(reply, 'reply-author-name'), replyBubble);
+    replyRow.append(replyBody, renderCommentAvatar(reply));
+    body.append(replyRow);
   }
-  return `<div class="comment-text-content">${text}</div>`;
+  const form = qpElement('div', 'comment-reply-form'); form.id = 'replyBox_' + id; form.hidden = true;
+  const input = qpElement('textarea', 'form-input'); input.id = 'replyInput_' + id; input.rows = 1; input.maxLength = 3000; input.placeholder = 'เขียนคำตอบกลับ...';
+  form.append(input, commentButton('submit-reply', id, 'ส่ง', '', 'btn-yellow'));
+  body.append(form); row.append(renderCommentAvatar(item), body);
+  return row;
 }
 
 // โหลดความคิดเห็นทั้งหมด
@@ -464,60 +488,7 @@ async function renderCommentsList(bookId) {
       container.innerHTML = '<div class="comment-empty">ยังไม่มีความคิดเห็น เป็นคนแรกที่เริ่มพูดคุยเกี่ยวกับหนังสือเล่มนี้!</div>';
       return;
     }
-    container.innerHTML = comments.map(item => {
-      const likedBy = Array.isArray(item.likedBy) ? item.likedBy : [];
-      const liked = likedBy.includes(uid);
-      const id = escapeCommentHtml(item.id);
-      return `<div class="comment-row" id="comment_${id}">
-        ${renderCommentAvatar(item)}
-        <div class="comment-body">
-          <div class="comment-author-name">
-            ${escapeCommentHtml(item.author || 'สมาชิก')}
-            <span class="comment-time">${formatCommentTime(item)}</span>
-          </div>
-          <div class="comment-bubble">
-            ${renderCommentText(item, spoilers)}
-            <div class="comment-bubble-footer">
-              <button type="button" class="comment-action-link ${liked ? 'liked' : ''}"
-                data-action="like" data-id="${id}">
-                <i class="fi ${liked ? 'fi-sr-heart' : 'fi-rr-heart'}"></i>
-                ${liked ? 'ถูกใจแล้ว' : 'ถูกใจ'} ${likedBy.length}
-              </button>
-              <button type="button" class="comment-action-link"
-                data-action="reply" data-id="${id}">
-                <i class="fi fi-rr-reply"></i> ตอบกลับ
-              </button>
-              ${renderCommentActions(item, uid)}
-            </div>
-          </div>
-          ${(item.replies || []).map(reply => `
-            <div class="comment-reply-row">
-              <div class="reply-body">
-                <div class="reply-author-name">
-                  ${escapeCommentHtml(reply.author || 'สมาชิก')}
-                  <span class="comment-time">${formatCommentTime(reply)}</span>
-                </div>
-                <div class="reply-bubble">
-                  ${renderCommentText(reply, spoilers)}
-                  <div class="reply-bubble-footer">
-                    <button type="button" class="comment-action-link"
-                      data-action="reply" data-id="${id}">ตอบกลับ</button>
-                    ${renderCommentActions(reply, uid, !reply.parentId)}
-                  </div>
-                </div>
-              </div>
-              ${renderCommentAvatar(reply)}
-            </div>`).join('')}
-          <div id="replyBox_${id}" class="comment-reply-form" hidden>
-            <textarea id="replyInput_${id}" class="form-input"
-              rows="1" maxlength="3000"
-              placeholder="เขียนคำตอบกลับ..."></textarea>
-            <button type="button" class="btn-yellow"
-              data-action="submit-reply" data-id="${id}">ส่ง</button>
-          </div>
-        </div>
-      </div>`;
-    }).join('');
+    container.replaceChildren(...comments.map(item => buildCommentRow(item, uid, spoilers)));
     container.onclick = async event => {
       const button = event.target.closest('button[data-action]');
       if (!button || button.disabled) return;

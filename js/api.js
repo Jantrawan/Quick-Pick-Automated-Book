@@ -13,13 +13,16 @@ const CACHE_CONFIG = {
   ADMIN_KEY: 'quick_pick_admin_books_cache',
   ADMIN_TIME_KEY: 'quick_pick_admin_books_cache_time',
   PUBLIC_TTL_MS: 5 * 60 * 1000, // 5 นาที (ข้อมูลหน้าเว็บทั่วไป)
-  ADMIN_TTL_MS: 2 * 60 * 1000   // 2 นาที (ข้อมูลหน้าแอดมิน)
+  // ไม่เก็บ cache ข้อมูลแอดมินใน storage
 };
 
 // ==================== BOOK API ====================
 const BookAPI = {
   _inflightPublicFetch: null,
   _inflightAdminFetch: null,
+  _cacheGeneration: 0,
+  _adminEpoch: 0,
+  _adminUid: null,
 
   // Normalize Book Data
   normalizeBooks(data) {
@@ -55,6 +58,19 @@ const BookAPI = {
     return result;
   },
 
+  // Timeout covers both response headers and body.
+  async request(url, options) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      return await this.parseResponse(response);
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('การเชื่อมต่อ API หมดเวลา กรุณาลองใหม่');
+      throw error;
+    } finally { clearTimeout(timer); }
+  },
+
   // Get Firebase Authenticated User
   async getAuthUser() {
     if (typeof firebaseAuth === 'undefined' || !firebaseAuth) {
@@ -79,8 +95,11 @@ const BookAPI = {
   // Send Authorized POST Request
   async postAction(payload) {
     const user = await this.getAuthUser();
+    const profile = await firebaseDb.collection('users').doc(user.uid).get({source: 'server'});
+    if (!profile.exists || profile.data().role !== 'admin' || profile.data().isBlocked === true) throw new Error('เฉพาะแอดมินเท่านั้น');
     const idToken = await user.getIdToken();
-    const response = await fetch(APPS_SCRIPT_ENDPOINT, {
+    if (user.isAnonymous || firebaseAuth.currentUser?.uid !== user.uid) throw new Error('กรุณาเข้าสู่ระบบผู้ดูแล');
+    return await this.request(APPS_SCRIPT_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8'
@@ -92,7 +111,6 @@ const BookAPI = {
       redirect: 'follow',
       cache: 'no-store'
     });
-    return await this.parseResponse(response);
   },
 
   // อ่าน Cache จาก Storage
@@ -126,17 +144,18 @@ const BookAPI = {
       return this._inflightPublicFetch;
     }
 
-    this._inflightPublicFetch = (async () => {
+    const generation = this._cacheGeneration;
+    const pending = (async () => {
       try {
         const url = new URL(APPS_SCRIPT_ENDPOINT);
         url.searchParams.set('_t', String(Date.now()));
-        const response = await fetch(url.href, {
+        const result = await this.request(url.href, {
           method: 'GET',
           cache: 'no-store',
           redirect: 'follow'
         });
-        const result = await this.parseResponse(response);
-        const normalized = this.normalizeBooks(result.data);
+        const normalized = this.normalizeBooks(result.data).filter(book => book.status === 'active');
+        if (generation !== this._cacheGeneration) return this.fetchFromServer();
 
         // เก็บลง localStorage ไว้ใช้รอบหน้า
         this._writeCache(
@@ -147,14 +166,14 @@ const BookAPI = {
         );
         return normalized;
       } finally {
-        this._inflightPublicFetch = null;
+        if (this._inflightPublicFetch === pending) this._inflightPublicFetch = null;
       }
     })();
-
-    return this._inflightPublicFetch;
+    this._inflightPublicFetch = pending;
+    return pending;
   },
 
-  // Get Public Books (โหลดไวด้วย Stale-While-Revalidate)
+  // Get Public Books (cache fresh for 5 minutes; await refresh when expired)
   async getAllBooks(options = {}) {
     if (options.admin === true) {
       return await this.getAdminBooks(options);
@@ -167,54 +186,46 @@ const BookAPI = {
         CACHE_CONFIG.PUBLIC_TIME_KEY
       );
 
-      if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
-        // ถ้า Cache เก่ากว่า 5 นาที ให้แอบดึงใหม่เบื้องหลัง โดยคืนค่าเก่าไปแสดงทันที
-        if (cached.age > CACHE_CONFIG.PUBLIC_TTL_MS) {
-          this.fetchFromServer().catch(err =>
-            console.warn('Background refresh failed:', err)
-          );
-        }
-        return cached.data;
+      if (cached && Array.isArray(cached.data) && cached.age >= 0 && cached.age <= CACHE_CONFIG.PUBLIC_TTL_MS) {
+        return this.normalizeBooks(cached.data).filter(book => book.status === 'active');
       }
     }
 
     return await this.fetchFromServer();
   },
 
-  // Get All Books for Admin (มี Cache 2 นาทีใน sessionStorage)
+  // Admin: always validate with server; no persisted privileged cache.
   async getAdminBooks(options = {}) {
-    if (options.forceRefresh !== true) {
-      const cached = this._readCache(
-        sessionStorage,
-        CACHE_CONFIG.ADMIN_KEY,
-        CACHE_CONFIG.ADMIN_TIME_KEY
-      );
-      if (cached && cached.age <= CACHE_CONFIG.ADMIN_TTL_MS) {
-        return cached.data;
-      }
+    const user = await this.getAuthUser();
+    if (user.isAnonymous) throw new Error('กรุณาเข้าสู่ระบบผู้ดูแล');
+    if (this._adminUid !== user.uid) {
+      this.clearAdminCache();
+      this._adminUid = user.uid;
     }
-
-    if (this._inflightAdminFetch) {
-      return this._inflightAdminFetch;
-    }
-
-    this._inflightAdminFetch = (async () => {
+    if (this._inflightAdminFetch && !options.forceRefresh) return this._inflightAdminFetch;
+    if (options.forceRefresh) this._adminEpoch++;
+    const epoch = this._adminEpoch;
+    const pending = (async () => {
       try {
         const result = await this.postAction({ action: 'list' });
-        const normalized = this.normalizeBooks(result.data);
-        this._writeCache(
-          sessionStorage,
-          CACHE_CONFIG.ADMIN_KEY,
-          CACHE_CONFIG.ADMIN_TIME_KEY,
-          normalized
-        );
-        return normalized;
+        if (firebaseAuth.currentUser?.uid !== user.uid || epoch !== this._adminEpoch) throw new Error('บัญชีหรือข้อมูลเปลี่ยนแปลง กรุณาโหลดใหม่');
+        return this.normalizeBooks(result.data);
       } finally {
-        this._inflightAdminFetch = null;
+        if (this._inflightAdminFetch === pending) this._inflightAdminFetch = null;
       }
     })();
+    this._inflightAdminFetch = pending;
+    return pending;
+  },
 
-    return this._inflightAdminFetch;
+  clearAdminCache() {
+    this._adminEpoch++;
+    this._adminUid = null;
+    this._inflightAdminFetch = null;
+    try {
+      sessionStorage.removeItem(CACHE_CONFIG.ADMIN_KEY);
+      sessionStorage.removeItem(CACHE_CONFIG.ADMIN_TIME_KEY);
+    } catch { /* storage unavailable */ }
   },
 
   // Create Book
@@ -295,6 +306,9 @@ const BookAPI = {
 
   // Clear All Cache
   clearCache() {
+    this._cacheGeneration++;
+    this._inflightPublicFetch = null;
+    this.clearAdminCache();
     try {
       localStorage.removeItem(CACHE_CONFIG.PUBLIC_KEY);
       localStorage.removeItem(CACHE_CONFIG.PUBLIC_TIME_KEY);
@@ -305,3 +319,16 @@ const BookAPI = {
     }
   }
 };
+// Discard old privileged cache and in-flight results on account change.
+BookAPI.clearAdminCache();
+if (typeof firebaseAuth !== 'undefined' && firebaseAuth) {
+  firebaseAuth.onAuthStateChanged(user => {
+    if (BookAPI._adminUid !== (user?.uid || null)) BookAPI.clearAdminCache();
+  });
+}
+window.addEventListener('storage', event => {
+  if (event.key === CACHE_CONFIG.PUBLIC_KEY && event.newValue === null) {
+    BookAPI._cacheGeneration++;
+    BookAPI._inflightPublicFetch = null;
+  }
+});
