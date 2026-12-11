@@ -119,8 +119,8 @@
           return;
         }
         try {
-          const snap = await firebaseDb.collection('users').doc(user.uid).get();
-          if (snap.data()?.role !== 'admin') {
+          const snap = await firebaseDb.collection('users').doc(user.uid).get({source: 'server'});
+          if (snap.data()?.role !== 'admin' || snap.data()?.isBlocked === true) {
             location.href = 'admin-login.html';
             return;
           }

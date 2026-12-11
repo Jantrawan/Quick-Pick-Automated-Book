@@ -23,8 +23,9 @@ function checkAdminAuth() {
       const snap = await firebaseDb.collection('users').doc(user.uid).get();
       if (!snap.exists || snap.data().role !== 'admin') { showAdminLoginPrompt(); return; }
       const p = snap.data();
+      if (p.isBlocked === true) { showAdminLoginPrompt(); return; }
       AppState.setUser({ uid: user.uid, username: p.username, name: p.name,
-        email: user.email, avatar: user.photoURL, role: 'admin' });
+        email: user.email, avatar: user.photoURL, role: 'admin', isMainAdmin: p.isMainAdmin === true });
       renderNavbar();
       await initAdminDashboard();
     } catch (err) { console.error(err); showToast('ตรวจสอบสิทธิ์ไม่สำเร็จ', 'error'); }

@@ -260,7 +260,7 @@
         }
 
         try {
-          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get({source: 'server'});
           const userData = userDoc.exists ? userDoc.data() : null;
 
           if (!userData || userData.role !== 'admin') {
@@ -271,8 +271,9 @@
           }
 
           // ป้องกันแอดมินรองเข้าหน้านี้โดยตรง
+          if (userData.isBlocked === true) { location.replace('admin-login.html'); return; }
           if (userData.isMainAdmin !== true) {
-            window.location.replace('admin.html');
+            window.location.replace('admin-comments.html');
             return;
           }
 
@@ -596,7 +597,7 @@
     }
 
     async function deleteNormalUser(uid, usernameLower, displayName, btnEl) {
-      if (!confirm(`คำเตือน: คุณต้องการลบบัญชี "${displayName}" ออกจากระบบใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`)) return;
+      if (!confirm(`คำเตือน: คุณต้องการลบโปรไฟล์และชื่อผู้ใช้ของ "${displayName}" จาก Firestore ใช่หรือไม่? บัญชี Firebase Authentication และข้อมูลย่อยจะยังคงอยู่`)) return;
 
       if (btnEl) btnEl.disabled = true;
       try {
@@ -607,7 +608,7 @@
           batch.delete(firebaseDb.collection('usernames').doc(cleanUsername));
         }
         await batch.commit();
-        showToast(`ลบบัญชี "${displayName}" ออกจากระบบเรียบร้อยแล้ว`, 'success');
+        showToast(`ลบโปรไฟล์และชื่อผู้ใช้ "${displayName}" จาก Firestore แล้ว (ยังไม่ได้ลบ Authentication)`, 'success');
         safeCloseModal();
       } catch (err) {
         console.error('Delete user error:', err);

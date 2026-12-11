@@ -706,8 +706,7 @@ const AppState = {
       if (!identity) return;
       if (identity.type === 'guest') this._lastGuestTrackingUid = identity.uid;
       const key = `quickpick_session_activity_v2_${identity.uid}`;
-      const last = Number(localStorage.getItem(key) || 0);
-      if (last && Date.now() - last < 1800000) return;
+      // ให้ Firestore guard ตัดสินเมื่อเปิดหน้าใหม่ เพื่อรองรับการรีเซ็ตสถิติ
       const params = new URLSearchParams(location.search);
       const qr = params.get('source') === 'qr' || params.has('qr') || params.has('loc');
       const p = identity.profile;
