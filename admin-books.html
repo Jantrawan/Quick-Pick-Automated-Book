@@ -159,11 +159,12 @@
     document.addEventListener('DOMContentLoaded', async () => {
       try {
         const user = await BookAPI.getAuthUser();
-        const profile = await firebaseDb.collection('users').doc(user.uid).get();
+        const profile = await firebaseDb.collection('users').doc(user.uid).get({source: 'server'});
         if (!profile.exists || profile.data().role !== 'admin') {
           window.location.replace('admin-login.html');
           return;
         }
+        if (profile.data().isBlocked === true) { location.replace('admin-login.html'); return; }
         const subnavUsersLink = document.getElementById('subnavUsersLink');
         if (subnavUsersLink) subnavUsersLink.style.display = profile.data().isMainAdmin === true ? '' : 'none';
         await loadBooksData();

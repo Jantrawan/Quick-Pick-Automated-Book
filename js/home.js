@@ -38,17 +38,7 @@ function escapeHomeHTML(value) {
 }
 
 function getSafeCoverUrl(value) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return DEFAULT_COVER;
-  try {
-    const url = new URL(raw, document.baseURI);
-    if (!['http:', 'https:'].includes(url.protocol)) return DEFAULT_COVER;
-    if (url.username || url.password) return DEFAULT_COVER;
-    if (url.protocol === 'http:' && url.origin !== window.location.origin) return DEFAULT_COVER;
-    return url.href;
-  } catch {
-    return DEFAULT_COVER;
-  }
+  return qpSafeUrl(value, DEFAULT_COVER);
 }
 
 function normalizeGenre(value) {
@@ -75,10 +65,7 @@ function getGenreIcon(genre) {
 }
 
 function createHomeElement(tag, className = '', text = null) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== null) element.textContent = String(text);
-  return element;
+  return qpElement(tag, className, text);
 }
 
 function createHomeIcon(className) {

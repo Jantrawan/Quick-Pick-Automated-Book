@@ -209,7 +209,7 @@
         }
 
         try {
-          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get();
+          const userDoc = await firebaseDb.collection('users').doc(firebaseUser.uid).get({source: 'server'});
           if (!userDoc.exists || userDoc.data().role !== 'admin') {
             authStatus.textContent = 'ไม่มีสิทธิ์ผู้ดูแลระบบ';
             await firebaseAuth.signOut();
@@ -220,6 +220,7 @@
 
           const userData = userDoc.data();
           const isMainAdmin = userData.isMainAdmin === true;
+          if (userData.isBlocked === true) { location.replace('admin-login.html'); return; }
 
           AppState.setUser({
             uid: firebaseUser.uid,
