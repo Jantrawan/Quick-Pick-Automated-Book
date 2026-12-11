@@ -16,6 +16,7 @@
   <main class="profile-card-wrapper">
     <div class="profile-card">
 
+      <div id="profileExistingContent">
       <div style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
           <h1 style="font-size: 1.65rem; display: flex; align-items: center; gap: 10px;">
@@ -119,6 +120,28 @@
 
         </div>
       </form>
+      </div>
+      <section id="selfDeletePanel" hidden style="margin-top:24px;padding:16px;border:1px solid var(--color-border);border-radius:12px;">
+        <h2 style="font-size:1.15rem;color:var(--color-text-main);">จัดการบัญชี</h2>
+        <p style="margin:8px 0;color:var(--color-text-sub);">ลบบัญชีและข้อมูลส่วนตัวอย่างถาวร ความคิดเห็นและคะแนนหนังสือเดิมจะคงอยู่โดยไม่แสดงชื่อบัญชี ข้อความที่คุณเคยพิมพ์อาจยังมีข้อมูลส่วนตัวที่คุณระบุเอง</p>
+        <button type="button" id="selfDeleteOpen" class="btn-outline" style="border-color:#dc2626;color:#dc2626;">ลบบัญชีของฉัน</button>
+        <div id="selfDeleteConfirm" hidden style="margin-top:14px;">
+          <p>เมื่อเริ่มลบแล้วจะย้อนกลับไม่ได้ หากอินเทอร์เน็ตขัดข้อง ให้เข้าสู่ระบบด้วยอีเมลหรือ Google และทำรายการต่อจนเสร็จ (ชื่อผู้ใช้อาจใช้เข้าสู่ระบบไม่ได้หลังเริ่มขั้นตอนสุดท้าย)</p>
+          <label class="form-label" for="selfDeletePhrase">พิมพ์ ลบบัญชี เพื่อยืนยัน</label>
+          <input id="selfDeletePhrase" class="form-input" autocomplete="off">
+          <label class="form-label" for="selfDeleteProvider" style="margin-top:10px;">วิธียืนยันตัวตน</label>
+          <select id="selfDeleteProvider" class="form-input"></select>
+          <div id="selfDeletePasswordRow" hidden>
+            <label class="form-label" for="selfDeletePassword">รหัสผ่านปัจจุบัน</label>
+            <input id="selfDeletePassword" class="form-input" type="password" autocomplete="current-password">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button type="button" id="selfDeleteCancel" class="btn-outline">ยกเลิก</button>
+            <button type="button" id="selfDeleteSubmit" class="btn-outline" style="border-color:#dc2626;color:#dc2626;">ยืนยันลบบัญชีถาวร</button>
+          </div>
+        </div>
+        <p id="selfDeleteStatus" role="status" aria-live="polite" style="margin-top:10px;color:var(--color-text-sub);"></p>
+      </section>
 
     </div>
   </main>
@@ -136,11 +159,15 @@
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/account-delete.js"></script>
   <script>
     let activeUser = null;
     let pendingAvatarData = null;
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        if (await initSelfDeletePanel()) return;
+      } catch (err) { console.error('Account deletion UI:', err); }
       loadProfileData();
     });
 
@@ -272,7 +299,7 @@
     async function handleProfileFormSubmit(e) {
       e.preventDefault();
 
-      if (!activeUser) return;
+      if (!activeUser || window.selfDeletionInProgress) return;
 
       const name = document.getElementById('profDisplayName').value.trim();
       const username = document.getElementById('profUsername').value.trim();

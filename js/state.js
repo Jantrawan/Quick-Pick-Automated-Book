@@ -245,6 +245,8 @@ const AppState = {
     if (!user || user.isAnonymous) return;
 
     const uid = user.uid;
+    const pending = await firebaseDb.collection('account_deletions').doc(uid).get({ source: 'server' });
+    if (pending.exists) return;
     const verified = await this.requireFirebaseUser();
 
     if (verified.uid !== uid ||
@@ -829,6 +831,9 @@ const AppState = {
       throw new Error('PROFILE_NOT_FOUND');
     }
 
+    const pending = await firebaseDb.collection('account_deletions').doc(user.uid).get({ source: 'server' });
+    if (pending.exists) throw new Error('ACCOUNT_DELETION_PENDING');
+
     if (snapshot.data().isBlocked === true) {
       this.logout();
 
@@ -1048,7 +1053,7 @@ const AppState = {
     const ratings = new Map();
     snap.docs.forEach(doc => {
       const data = doc.data();
-      const uid = data.userId || data.uid;
+      const uid = data.anonymous === true ? 'anonymous:' + doc.id : (data.userId || data.uid);
       const score = Number(data.score);
       if (!uid || !Number.isInteger(score) || score < 1 || score > 5) return;
       const time = data.updatedAt?.toMillis?.()
@@ -1143,7 +1148,7 @@ AppState.getMonthlyBookRatings = async function () {
     const data = doc.data();
 
     const bookId = String(data.bookId ?? '').trim();
-    const userId = data.userId || data.uid;
+    const userId = data.anonymous === true ? 'anonymous:' + doc.id : (data.userId || data.uid);
     const score = Number(data.score);
 
     const ratingTime =

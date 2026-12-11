@@ -517,19 +517,7 @@
                     <i class="fi fi-rr-user-remove"></i> ลบสิทธิ์แอดมิน
                   </button>
                 </div>
-              ` : `
-                <!-- ผู้ใช้ธรรมดา: ปุ่มลบบัญชี -->
-                <div class="manage-action-row" style="border-color: rgba(220, 38, 38, 0.35);">
-                  <div class="manage-action-desc">
-                    <strong style="color: #dc2626;">ลบบัญชีผู้ใช้</strong>
-                    <span>ลบข้อมูลบัญชีและชื่อผู้ใช้นี้ออกจากฐานข้อมูลระบบอย่างถาวร</span>
-                  </div>
-                  <button type="button" class="action-btn action-btn-delete"
-                    onclick="deleteNormalUser('${escapeHtml(user.uid)}', '${escapeHtml(user.usernameLower || user.username || '')}', '${escapeHtml(displayName).replace(/'/g, "\\'")}', this)">
-                    <i class="fi fi-rr-trash"></i> ลบบัญชี
-                  </button>
-                </div>
-              `}
+              ` : ''}
             </div>
 
             <div class="form-actions" style="margin-top: 22px;">
@@ -592,27 +580,6 @@
       } catch (err) {
         console.error('Revoke admin error:', err);
         showToast('ลบสิทธิ์ไม่สำเร็จ: ' + (err.code || err.message), 'error');
-        if (btnEl) btnEl.disabled = false;
-      }
-    }
-
-    async function deleteNormalUser(uid, usernameLower, displayName, btnEl) {
-      if (!confirm(`คำเตือน: คุณต้องการลบโปรไฟล์และชื่อผู้ใช้ของ "${displayName}" จาก Firestore ใช่หรือไม่? บัญชี Firebase Authentication และข้อมูลย่อยจะยังคงอยู่`)) return;
-
-      if (btnEl) btnEl.disabled = true;
-      try {
-        const batch = firebaseDb.batch();
-        batch.delete(firebaseDb.collection('users').doc(uid));
-        const cleanUsername = String(usernameLower || '').trim().toLowerCase();
-        if (cleanUsername) {
-          batch.delete(firebaseDb.collection('usernames').doc(cleanUsername));
-        }
-        await batch.commit();
-        showToast(`ลบโปรไฟล์และชื่อผู้ใช้ "${displayName}" จาก Firestore แล้ว (ยังไม่ได้ลบ Authentication)`, 'success');
-        safeCloseModal();
-      } catch (err) {
-        console.error('Delete user error:', err);
-        showToast('ลบบัญชีไม่สำเร็จ: ' + (err.code || err.message), 'error');
         if (btnEl) btnEl.disabled = false;
       }
     }
