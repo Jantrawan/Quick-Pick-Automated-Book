@@ -1,4 +1,3 @@
-
 <div align="center">
 
 # 📚 Quick-Pick Automated Book
@@ -7,8 +6,6 @@
 
 **Discover your next favorite book in just 1–5 minutes.**
 
-![Version](https://img.shields.io/badge/Version-1.0-purple)
-![Status](https://img.shields.io/badge/Status-Prototype-orange)
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
@@ -57,26 +54,30 @@
 | Reading Time Selection | เลือกระยะเวลาอ่าน 1, 3 หรือ 5 นาที |
 | Book Search | ค้นหาชื่อหนังสือ ผู้แต่ง และเลขเรียกหนังสือ |
 | Category Filter | คัดกรองหนังสือตามประเภทนวนิยาย |
+| Monthly Popular Books | แสดงอันดับนิยายยอดนิยมประจำเดือน |
 | Recommended Books | แนะนำหนังสือที่น่าสนใจ |
+| Dark Mode | รองรับการสลับโหมดมืดและโหมดสว่างทั่วทั้งเว็บไซต์ |
 | Reading Customization | ปรับขนาดตัวอักษรและสีพื้นหลังขณะอ่าน |
 | Favorite Books | บันทึกหนังสือที่ชื่นชอบ |
-| Reading History | แสดงประวัติการอ่านหนังสือ |
-| Book Rating | ให้คะแนนหนังสือผ่านระบบดาว |
-| Comments | แสดงความคิดเห็นเกี่ยวกับหนังสือ |
+| Reading History | แสดงประวัติการอ่านและการสุ่มหนังสือ |
+| Book Rating | ให้คะแนนหนังสือผ่านระบบดาวพร้อมแสดงคะแนนเฉลี่ย |
+| Comments | แสดงความคิดเห็น ถูกใจ ตอบกลับ ติดแท็กสปอยล์ ลบ และแจ้งรายงานความคิดเห็น |
 | Service Evaluation | ประเมินความพึงพอใจต่อบริการ |
 | Web OPAC Integration | เชื่อมโยงไปยังระบบสืบค้นของห้องสมุด |
-| QR Code | เข้าถึงเว็บไซต์ผ่านการสแกน QR Code |
-| User Account | ระบบบัญชีและข้อมูลผู้ใช้งาน |
+| QR Code | แสดงและเข้าถึงเว็บไซต์ผ่านการสแกน QR Code |
+| User Account | สมัครสมาชิก/เข้าสู่ระบบด้วยอีเมล ชื่อผู้ใช้ หรือ Google, ลืมรหัสผ่าน, แก้ไขโปรไฟล์และรูปประจำตัว |
+| Self-Service Account Deletion | ลบบัญชีผู้ใช้งานด้วยตนเองพร้อมการยืนยันตัวตน |
 
 ### 🛠️ Administrator Features
 
 | Feature | Description |
 | :--- | :--- |
 | Admin Authentication | ระบบเข้าสู่ระบบสำหรับผู้ดูแล |
-| Admin Dashboard | หน้าจัดการและภาพรวมระบบ |
-| Book Management | จัดการข้อมูลหนังสือในระบบ |
-| Comment Management | จัดการความคิดเห็นของผู้ใช้งาน |
-| Usage Statistics | แสดงข้อมูลสถิติการใช้งาน |
+| Admin Dashboard | หน้าศูนย์รวมการจัดการและภาพรวมสถิติระบบ |
+| Book Management | เพิ่ม แก้ไข ลบ และเปิด-ปิดการแสดงผลหนังสือผ่าน Google Sheets พร้อมตัวแก้ไขเนื้อหา (Rich Text Editor) |
+| Comment & Report Management | ตรวจสอบความคิดเห็น จัดการคำร้องเรียนจากผู้ใช้ และจัดการแท็กสปอยล์ |
+| User & Admin Role Management | จัดการสิทธิ์ผู้ใช้งานและผู้ดูแลระบบ (แอดมินหลัก/แอดมินรอง) เพิ่มหรือเพิกถอนสิทธิ์แอดมินรอง บล็อก/ปลดบล็อกบัญชี และส่งลิงก์รีเซ็ตรหัสผ่าน |
+| Real-time Usage Statistics | แสดงสถิติการใช้งานจริงแบบ Real-time (ยอดเข้าชม/สแกน QR, ช่วงเวลายอดนิยม, คะแนนเฉลี่ยหนังสือและบริการ, ประวัติการเข้าชม) พร้อมส่งออกรายงาน CSV รายเดือน สำรองข้อมูล JSON และล้างข้อมูลในระบบ |
 
 ---
 
@@ -163,29 +164,41 @@ flowchart TD
 ```text
 Quick-Pick-Automated-Book/
 │
-├── assets/                  # รูปภาพและทรัพยากรเว็บไซต์
-├── css/                     # ไฟล์ตกแต่งเว็บไซต์
-├── js/                      # ไฟล์ประมวลผล JavaScript
+├── assets/
+│   └── logo.png                 # โลโก้เว็บไซต์
 │
-├── index.html               # หน้าแรก
-├── reader.html              # หน้าอ่านหนังสือ
-├── login.html               # หน้าเข้าสู่ระบบ
-├── profile.html             # หน้าโปรไฟล์ผู้ใช้งาน
-├── favorites.html           # หน้ารายการโปรด
-├── history.html             # หน้าประวัติการอ่าน
+├── css/
+│   ├── common.css               # สไตล์หลักและโหมดมืด
+│   ├── home.css                 # สไตล์หน้าแรก
+│   ├── reader.css               # สไตล์หน้าอ่านหนังสือ
+│   └── admin.css                # สไตล์หน้าผู้ดูแลระบบ
 │
-├── admin-login.html         # เข้าสู่ระบบผู้ดูแล
-├── admin.html               # Admin Dashboard
-├── admin-books.html         # จัดการข้อมูลหนังสือ
-├── admin-comments.html      # จัดการความคิดเห็น
-├── admin-stats.html         # สถิติการใช้งาน
+├── js/
+│   ├── firebase-config.js       # ตั้งค่าการเชื่อมต่อ Firebase
+│   ├── api.js                   # เชื่อมต่อ Google Apps Script API
+│   ├── state.js                 # จัดการสถานะและข้อมูลฝั่งผู้ใช้/Firestore
+│   ├── common.js                # ฟังก์ชันร่วม (Navbar, Theme, ตรวจสิทธิ์บัญชี)
+│   ├── auth.js                  # ระบบสมัครสมาชิก เข้าสู่ระบบ และลืมรหัสผ่าน
+│   ├── account-delete.js        # ระบบลบบัญชีผู้ใช้ด้วยตนเอง
+│   ├── home.js                  # การทำงานหน้าแรก ค้นหา ยอดนิยม และ QR Code
+│   ├── reader.js                # ระบบอ่านหนังสือ ให้คะแนน และความคิดเห็น
+│   ├── content-editor.js        # ตัวแก้ไขเนื้อหาหนังสือ (Quill Editor)
+│   └── books_data.js            # ชุดข้อมูลหนังสือตั้งต้น
 │
-├── books_initial.json       # ข้อมูลหนังสือเริ่มต้น
-├── books_full_sheet.json    # ชุดข้อมูลหนังสือ
-├── Logo Quick-Pick.png      # โลโก้โครงการ
+├── index.html                   # หน้าแรก
+├── reader.html                  # หน้าอ่านหนังสือ
+├── login.html                   # หน้าเข้าสู่ระบบและสมัครสมาชิก
+├── profile.html                 # หน้าโปรไฟล์และจัดการบัญชีผู้ใช้
+├── favorites.html               # หน้ารายการโปรด
+├── history.html                 # หน้าประวัติการอ่าน
 │
-├── ระบบอ่านหนังสือ.pdf
-├── รายละเอียดเว็บไซต์.docx
+├── admin-login.html             # เข้าสู่ระบบผู้ดูแล
+├── admin.html                   # Admin Dashboard (Admin Hub)
+├── admin-books.html             # จัดการข้อมูลหนังสือ
+├── admin-comments.html          # จัดการความคิดเห็นและคำร้องเรียน
+├── admin-stats.html             # สถิติการใช้งานจริงและสำรอง/ล้างข้อมูล
+├── admin-users.html             # จัดการสิทธิ์ผู้ใช้งานและผู้ดูแลระบบ
+│
 └── README.md
 ```
 
@@ -221,7 +234,7 @@ Quick-Pick-Automated-Book/
 ### 1. Clone Repository
 
 ```bash
-git clone https://github.com/Jantrawan/Quick-Pick-Automated-Book.git
+git clone [https://github.com/Jantrawan/Quick-Pick-Automated-Book.git](https://github.com/Jantrawan/Quick-Pick-Automated-Book.git)
 ```
 
 ### 2. Enter Project Directory
@@ -292,30 +305,17 @@ http://localhost:8000
 
 ---
 
-## 🧪 Project Status | สถานะการพัฒนา
+## ✅ Current Implementation | ระบบที่พัฒนาแล้ว
 
-**Version 1.0 — Prototype**
-
-ปัจจุบันอยู่ในระยะพัฒนาต้นแบบและทดสอบการเชื่อมต่อระหว่างเว็บไซต์กับระบบจัดเก็บข้อมูลภายนอก
-
-### Current Implementation
-
-- ระบบสุ่มแนะนำหนังสือ
-- ระบบเลือกระยะเวลาอ่าน
-- ระบบค้นหาและคัดกรองหนังสือ
-- หน้าอ่านเนื้อหาตัวอย่าง
-- ระบบบัญชีผู้ใช้งาน
+- ระบบสุ่มแนะนำหนังสือและนิยายยอดนิยมประจำเดือน
+- ระบบเลือกระยะเวลาอ่าน 1, 3 และ 5 นาที
+- ระบบค้นหาและคัดกรองหนังสือตามหมวดหมู่
+- หน้าอ่านเนื้อหาตัวอย่างพร้อมโหมดมืดและการปรับขนาดตัวอักษร
+- ระบบบัญชีผู้ใช้งาน (ล็อกอินด้วยอีเมล/ชื่อผู้ใช้/Google, ลืมรหัสผ่าน, แก้ไขโปรไฟล์ และลบบัญชีด้วยตนเอง)
 - หน้ารายการโปรดและประวัติการอ่าน
-- ระบบประเมินและแสดงความคิดเห็น
-- ส่วนติดต่อสำหรับผู้ดูแลระบบ
+- ระบบให้คะแนนหนังสือ ประเมินบริการ และแสดงความคิดเห็น (ถูกใจ ตอบกลับ สปอยล์ แจ้งรายงาน)
+- ส่วนจัดการสำหรับผู้ดูแลระบบ (จัดการหนังสือ, ความคิดเห็น/คำร้องเรียน, สิทธิ์แอดมินและบล็อกผู้ใช้, สถิติการใช้งานจริง พร้อมส่งออก CSV และสำรองข้อมูล JSON)
 - การเชื่อมต่อ Google Sheets และ Firebase
-
-### Future Development
-
-- [ ] ปรับปรุงความแม่นยำของระบบแนะนำหนังสือ
-- [ ] ปรับปรุงประสิทธิภาพการโหลดข้อมูล
-- [ ] ปรับปรุงมาตรฐาน Web Accessibility
-- [ ] ทดสอบความปลอดภัยของระบบ
 
 ---
 
@@ -340,6 +340,7 @@ GitHub: [@Jantrawan](https://github.com/Jantrawan)
 Information Science  
 Faculty of Humanities and Social Sciences  
 Burapha University
+
 ---
 
 ## 🙏 Acknowledgements | กิตติกรรมประกาศ
